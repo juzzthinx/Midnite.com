@@ -344,7 +344,7 @@ function hAt(x,z){
    ========================================================= */
 const canvas = $('c');
 const renderer = new THREE.WebGLRenderer({canvas, antialias: !isTouch, powerPreference: 'high-performance'});
-let PR = Math.min(window.devicePixelRatio || 1, isTouch ? 1.5 : 2);
+let PR = Math.min(window.devicePixelRatio || 1, isTouch ? 1.4 : 2);
 renderer.setPixelRatio(PR);
 renderer.setSize(innerWidth, innerHeight, false);
 renderer.outputEncoding = THREE.sRGBEncoding;
@@ -384,8 +384,7 @@ const moon = new THREE.DirectionalLight(0x9db8ff, 0.95);
 const MOON_DIR = new THREE.Vector3(-0.72, 0.42, -0.55).normalize();
 moon.position.copy(MOON_DIR).multiplyScalar(400);
 scene.add(moon);
-const torchLight = new THREE.SpotLight(0xa585ff, 0, 46, 0.36, 0.55, 1.4);
-camera.add(torchLight); camera.add(torchLight.target);
+const torchLight = new THREE.SpotLight(0xa585ff, 0, 46, 0.36, 0.55, 1.4);   // kept as a dummy (not in the scene): the headlamp doubles as the UV light
 torchLight.target.position.set(0, 0, -10);
 const headLamp = new THREE.SpotLight(0xd6ebff, 0, 36, .44, .9, 1.4); headLamp.position.set(.04,-.06,0); camera.add(headLamp);
 const headLampT = new THREE.Object3D(); headLampT.position.set(0,0,-3); camera.add(headLampT); headLamp.target = headLampT;
@@ -395,7 +394,9 @@ function updateHeadLamp(dt){
   if(Math.sin(t*41)*Math.sin(t*17.3) > .96 - .5*hk) fl = .12 + Math.random()*.3;     // nervous stutter, worse when they are near
   if(Math.sin(t*.7 + 1.3) > .985) fl *= .3;
   fl *= 1 - clamp(A.windDuck||0, 0, 1)*.88;                                          // the light almost dies as a rush begins
-  headLamp.intensity = lerp(headLamp.intensity, (on ? .85 : 0)*fl, 1 - Math.exp(-dt*(fl < .5 ? 60 : 10)));
+  const uvOn = G.state === 'play' && P.torch;
+  headLamp.color.setHex(uvOn ? 0xb99cff : 0xd6ebff);
+  headLamp.intensity = lerp(headLamp.intensity, uvOn ? 2.6*(.92 + Math.random()*.08) : (on ? .85 : 0)*fl, 1 - Math.exp(-dt*(uvOn ? 14 : (fl < .5 ? 60 : 10))));
 }
 const flareLights = [0,1].map(() => { const l = new THREE.PointLight(0xff5a30, 0, 40, 1.6); scene.add(l); return l; });
 const beaconLight = new THREE.PointLight(0xffe2b0, 0, 95, 1.5);
@@ -568,31 +569,39 @@ scene.add(rangeFar, rangeNear);
    TERRAIN
    ========================================================= */
 const terrain = (function(){
-  const SIZE = 2800, SEG = 400;
-  const g = new THREE.PlaneGeometry(SIZE, SIZE, SEG, SEG);
-  g.rotateX(-Math.PI/2);
-  const p = g.attributes.position;
-  for(let i=0;i<p.count;i++) p.setY(i, hAt(p.getX(i), p.getZ(i)));
-  g.computeVertexNormals();
-  const nr = g.attributes.normal;
-  const cols = new Float32Array(p.count*3);
-  for(let i=0;i<p.count;i++){
-    const x = p.getX(i), z = p.getZ(i);
-    const slope = 1 - nr.getY(i);
-    const t = 0.80 + (fbm(x*0.010+3, z*0.010+9, 3) - .5) * .36 + (fbm(x*0.09+7, z*0.09-5, 2) - .5) * .10;
-    const ice = smooth(.56,.72, fbm(x*0.006-40, z*0.006+17, 3));
-    let r = lerp(.74,.42,ice)*t, gg = lerp(.84,.68,ice)*t, b = lerp(.96,.92,ice)*t;
-    const s = clamp(slope*16,0,1);
-    r *= 1 - .38*s; gg *= 1 - .27*s; b *= 1 - .08*s;
-    { const hl = smooth(.62,.8, fbm(x*0.02-11, z*0.02+23, 3)); r *= 1 - .10*hl; gg *= 1 - .03*hl; b *= 1 + .02*hl; }
-    cols[i*3] = r; cols[i*3+1] = gg; cols[i*3+2] = b;
-  }
-  g.setAttribute('color', new THREE.BufferAttribute(cols,3));
+  const SIZE = 2800, NC = 8, CS = SIZE/NC, SEG = 50, STEP = CS/SEG, VN = SEG+1;
   const m = new THREE.MeshPhongMaterial({vertexColors:true, map:snowTex, shininess:55, specular:new THREE.Color(0.16,0.22,0.32), bumpMap:snowBump, bumpScale:1.6});
-  const mesh = new THREE.Mesh(g, m);
-  mesh.frustumCulled = false;
-  scene.add(mesh);
-  return mesh;
+  const grp = new THREE.Group();
+  const idxArr = []; for(let r=0;r<SEG;r++) for(let c=0;c<SEG;c++){ const a = r*VN+c, b = a+1, d = a+VN, e = d+1; idxArr.push(a,d,b, b,d,e); }
+  const E = STEP;
+  for(let cz=0;cz<NC;cz++) for(let cx=0;cx<NC;cx++){
+    const x0 = -SIZE/2 + cx*CS, z0 = -SIZE/2 + cz*CS, n = VN*VN;
+    const pos = new Float32Array(n*3), nor = new Float32Array(n*3), cols = new Float32Array(n*3), uv = new Float32Array(n*2);
+    const HW = VN+2, hg = new Float32Array(HW*HW);   // height grid with a 1-sample border so normals need no extra lookups
+    for(let r=0;r<HW;r++) for(let c=0;c<HW;c++) hg[r*HW+c] = hAt(x0 + (c-1)*STEP, z0 + (r-1)*STEP);
+    for(let r=0;r<VN;r++) for(let c=0;c<VN;c++){
+      const k = r*VN+c, x = x0 + c*STEP, z = z0 + r*STEP, gi = (r+1)*HW + (c+1), y = hg[gi];
+      pos[k*3] = x; pos[k*3+1] = y; pos[k*3+2] = z;
+      let nx = hg[gi-1] - hg[gi+1], nz = hg[gi-HW] - hg[gi+HW]; const ny = 2*E, il = 1/Math.hypot(nx,ny,nz);
+      nx *= il; nz *= il; const nyy = ny*il; nor[k*3] = nx; nor[k*3+1] = nyy; nor[k*3+2] = nz;
+      uv[k*2] = x/SIZE + .5; uv[k*2+1] = .5 - z/SIZE;
+      const slope = 1 - nyy;
+      const t = 0.80 + (fbm(x*0.010+3, z*0.010+9, 3) - .5) * .36 + (fbm(x*0.09+7, z*0.09-5, 2) - .5) * .10;
+      const ice = smooth(.56,.72, fbm(x*0.006-40, z*0.006+17, 3));
+      let rr = lerp(.74,.42,ice)*t, gg = lerp(.84,.68,ice)*t, bb = lerp(.96,.92,ice)*t;
+      const sl = clamp(slope*16,0,1);
+      rr *= 1 - .38*sl; gg *= 1 - .27*sl; bb *= 1 - .08*sl;
+      { const hl = smooth(.62,.8, fbm(x*0.02-11, z*0.02+23, 3)); rr *= 1 - .10*hl; gg *= 1 - .03*hl; bb *= 1 + .02*hl; }
+      cols[k*3] = rr; cols[k*3+1] = gg; cols[k*3+2] = bb;
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(pos,3)); g.setAttribute('normal', new THREE.BufferAttribute(nor,3));
+    g.setAttribute('color', new THREE.BufferAttribute(cols,3)); g.setAttribute('uv', new THREE.BufferAttribute(uv,2));
+    g.setIndex(idxArr); g.computeBoundingSphere();
+    const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = true; grp.add(mesh);
+  }
+  scene.add(grp);
+  return grp;
 })();
 
 /* =========================================================
@@ -3556,15 +3565,24 @@ const PP = (function(){
       s += (texture2D(tDiffuse,vUv+uDir*3.2307692308).rgb + texture2D(tDiffuse,vUv-uDir*3.2307692308).rgb)*.0702702703;
       gl_FragColor = vec4(s,1.); }`, {tDiffuse:tex, uDir:{value:new THREE.Vector2()}});
   const U = {tScene:{value:null}, tBloom:{value:null}, uTime:{value:0}, uAsp:{value:1}, uBloom:{value:.8}, uGrain:{value:.04}, uVig:{value:.4}, uCA:{value:.0014},
-    uLetter:{value:0}, uRays:{value:0}, uFlareK:{value:0}, uFear:{value:0}, uPulse:{value:0}, uFrost:{value:0}, uSun:{value:new THREE.Vector2(.5,.5)}, uFlare:{value:new THREE.Vector2(.5,.5)},
+    uLetter:{value:0}, uRays:{value:0}, uFlareK:{value:0}, uFear:{value:0}, uPulse:{value:0}, uFrost:{value:0}, uAA:{value:1}, uTexel:{value:new THREE.Vector2(.001,.001)}, uSun:{value:new THREE.Vector2(.5,.5)}, uFlare:{value:new THREE.Vector2(.5,.5)},
     uSh:{value:new THREE.Vector3()}, uHi:{value:new THREE.Vector3(1,1,1)}, uRayCol:{value:new THREE.Vector3(1,.8,.55)}, uFlareCol:{value:new THREE.Vector3(1,.18,.12)}};
-  const comp = mk(`varying vec2 vUv; uniform sampler2D tScene, tBloom; uniform float uTime, uAsp, uBloom, uGrain, uVig, uCA, uLetter, uRays, uFlareK, uFear, uPulse, uFrost;
-    uniform vec2 uSun, uFlare; uniform vec3 uSh, uHi, uRayCol, uFlareCol;
+  const comp = mk(`varying vec2 vUv; uniform sampler2D tScene, tBloom; uniform float uTime, uAsp, uBloom, uGrain, uVig, uCA, uLetter, uRays, uFlareK, uFear, uPulse, uFrost, uAA;
+    uniform vec2 uSun, uFlare, uTexel; uniform vec3 uSh, uHi, uRayCol, uFlareCol;
     float h(vec2 p){ return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453); }
     void main(){
       vec2 c = (vUv-.5)*(1. + uPulse*uFear*.014); vec2 uv = c + .5; vec2 ca = c*vec2(uAsp,1.); float r2 = dot(ca,ca);
       vec2 off = c * uCA * (r2*3.+.15);
       vec3 col = vec3(texture2D(tScene, uv+off).r, texture2D(tScene, uv).g, texture2D(tScene, uv-off).b);
+      if(uAA > .01){   // edge-aware smoothing + gentle sharpen (touch screens render without MSAA)
+        vec3 cN = texture2D(tScene, uv+vec2(0.,uTexel.y)).rgb, cS = texture2D(tScene, uv-vec2(0.,uTexel.y)).rgb, cE = texture2D(tScene, uv+vec2(uTexel.x,0.)).rgb, cW = texture2D(tScene, uv-vec2(uTexel.x,0.)).rgb;
+        vec3 av = (cN+cS+cE+cW)*.25; vec3 wl = vec3(.299,.587,.114);
+        float lM = dot(col,wl), lN = dot(cN,wl), lS = dot(cS,wl), lE = dot(cE,wl), lW = dot(cW,wl);
+        float mx = max(lM,max(max(lN,lS),max(lE,lW))), mn = min(lM,min(min(lN,lS),min(lE,lW)));
+        float edge = smoothstep(.05,.22,(mx-mn)/(mx+.06));
+        col = mix(col, (av*2. + col*2.)*.25 + av*.0, edge*.55*uAA);
+        col += (col - av) * .22 * (1.-edge) * uAA;
+      }
       col += texture2D(tBloom, uv).rgb * uBloom;
       if(uRays > .001){
         vec2 d = (uSun - uv) * (.92/20.); vec2 p = uv; vec3 acc = vec3(0.); float w = 1.;
@@ -3599,7 +3617,7 @@ const PP = (function(){
     renderer.getDrawingBufferSize(v2);
     const w = Math.max(2,v2.x|0), h = Math.max(2,v2.y|0);
     if(rt && w===W && h===H) return;
-    W = w; H = h; if(rt){ rt.dispose(); bA.dispose(); bB.dispose(); }
+    W = w; H = h; U.uTexel.value.set(1/W, 1/H); if(rt){ rt.dispose(); bA.dispose(); bB.dispose(); }
     const o = {minFilter:THREE.LinearFilter, magFilter:THREE.LinearFilter, format:THREE.RGBAFormat, type:THREE.UnsignedByteType};
     rt = (!isTouch && THREE.WebGLMultisampleRenderTarget) ? new THREE.WebGLMultisampleRenderTarget(W,H,o) : new THREE.WebGLRenderTarget(W,H,o);
     rt.texture.encoding = THREE.sRGBEncoding;
@@ -3615,6 +3633,7 @@ const PP = (function(){
       const E = ENVS[ENV_KEY], pp = E.pp, d = G.dawn;
       U.uTime.value = performance.now()*.001; U.uAsp.value = innerWidth/Math.max(1,innerHeight);
       U.uBloom.value = this.lite ? 0 : pp.bl * (1 + G.flash*.7);
+      U.uAA.value = (isTouch && !this.lite) ? 1 : 0;
       bright.uniforms.uTh.value = pp.th;
       U.uGrain.value = pp.gr; U.uSh.value.set(...pp.sh); U.uHi.value.set(...pp.hi);
       const hpLow = P.hp < 40 ? (40-P.hp)/40 : 0;
@@ -4075,7 +4094,7 @@ function frame(now){
     if(avg > .026 && PR <= .72 && !PP.lite){ PP.lite = true; adaptCool = 3; }
     else if(avg < .019 && PP.lite && PR >= 1){ PP.lite = false; adaptCool = 14; }
     else if(avg > .026 && PR > .62){ PR = Math.max(.62, PR - .12); applySize(); adaptCool = 2.5; }
-    else if(avg < .017 && PR < Math.min(window.devicePixelRatio||1, isTouch?1.5:2)){ PR = Math.min(PR + .06, Math.min(window.devicePixelRatio||1, isTouch?1.5:2)); applySize(); adaptCool = 12; }
+    else if(avg < .017 && PR < Math.min(window.devicePixelRatio||1, isTouch?1.4:2)){ PR = Math.min(PR + .06, Math.min(window.devicePixelRatio||1, isTouch?1.4:2)); applySize(); adaptCool = 12; }
   } else if(fpsAcc > 2){ fpsAcc = 0; fpsN = 0; }
 }
 function applySize(){
