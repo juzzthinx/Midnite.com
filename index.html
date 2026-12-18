@@ -4091,10 +4091,14 @@ function frame(now){
   adaptCool -= dt;
   if(fpsAcc > 2 && adaptCool <= 0 && G.state === 'play'){
     const avg = fpsAcc / fpsN; fpsAcc = 0; fpsN = 0;
-    if(avg > .026 && PR <= .72 && !PP.lite){ PP.lite = true; adaptCool = 3; }
-    else if(avg < .019 && PP.lite && PR >= 1){ PP.lite = false; adaptCool = 14; }
-    else if(avg > .026 && PR > .62){ PR = Math.max(.62, PR - .12); applySize(); adaptCool = 2.5; }
-    else if(avg < .017 && PR < Math.min(window.devicePixelRatio||1, isTouch?1.4:2)){ PR = Math.min(PR + .06, Math.min(window.devicePixelRatio||1, isTouch?1.4:2)); applySize(); adaptCool = 12; }
+    const dprM = Math.min(window.devicePixelRatio||1, isTouch?1.4:2), minPR = isTouch ? .8 : .7;
+    if(avg > .032){                                   // under ~31 fps: shed resolution first, then post effects
+      if(PR > minPR + .01){ PR = Math.max(minPR, PR - .1); applySize(); adaptCool = 4; }
+      else if(!PP.lite){ PP.lite = true; adaptCool = 4; }
+    } else if(avg < .024){                            // over ~42 fps: win quality back, slowly, so it never gets stuck blurry
+      if(PP.lite){ PP.lite = false; adaptCool = 8; }
+      else if(PR < dprM - .01){ PR = Math.min(dprM, PR + .08); applySize(); adaptCool = 7; }
+    }
   } else if(fpsAcc > 2){ fpsAcc = 0; fpsN = 0; }
 }
 function applySize(){
