@@ -173,6 +173,34 @@ h1{margin:0;font-family:'Big Shoulders Display',Impact,sans-serif;font-weight:90
 #goBtn::after{content:"";position:absolute;left:17%;top:100%;width:3px;height:10px;background:#5b0e13;border-radius:0 0 3px 3px}
 #goBtn::before{content:"";position:absolute;right:23%;top:100%;width:2px;height:5px;background:#5b0e13;border-radius:0 0 2px 2px}
 .ctl{color:#a8cdd8}
+/* ===== v53: minimal black & white entrance — the polar horizon, drifting snow, nothing else ===== */
+#title{background:#000 !important;filter:grayscale(1)}
+#title::before{display:block !important;content:"";position:absolute;inset:0;filter:none;animation:hz 9s ease-in-out infinite alternate;
+ background:
+  linear-gradient(rgba(255,255,255,.30),rgba(255,255,255,.30)) 0 63%/100% 1px no-repeat,
+  linear-gradient(to bottom,transparent 63%,rgba(255,255,255,.075) 63.2%,rgba(255,255,255,.012) 100%),
+  radial-gradient(ellipse 70% 22% at 50% 63%,rgba(255,255,255,.09),transparent 72%)}
+@keyframes hz{from{opacity:.65}to{opacity:1}}
+#title::after{display:block !important;content:"";position:absolute;left:0;right:0;top:-220px;bottom:0;pointer-events:none;opacity:.45;
+ background:radial-gradient(circle,rgba(255,255,255,.8) 0 1px,transparent 1.7px) 0 0/140px 140px,radial-gradient(circle,rgba(255,255,255,.55) 0 1px,transparent 1.5px) 53px 79px/210px 210px;
+ animation:snowd 30s linear infinite}
+@keyframes snowd{to{transform:translateY(220px)}}
+.kick{color:#bdbdbd;opacity:.55;font-size:9px;margin-bottom:26px}
+#ttl{color:#f4f4f4;font-weight:500;text-shadow:0 0 34px rgba(255,255,255,.12)}
+#ttl span.d::after,#ttl .sp{background:#bdbdbd}
+.sub{color:#bdbdbd;opacity:.7;margin:24px 0 30px}
+.prem{display:none}
+#ldw{height:1px;background:rgba(255,255,255,.16);width:min(54vw,260px)}
+#ldb{background:#fff;box-shadow:0 0 8px rgba(255,255,255,.45)}
+#ldt{color:#8a8a8a;font-size:9px;letter-spacing:.4em}
+.orient,.hour{border-color:rgba(255,255,255,.26)}
+.ob{color:#a8a8a8}.ob+.ob,.hour .ob+.ob{border-left-color:rgba(255,255,255,.22)}
+.ob.sel,.hour .ob.sel{background:rgba(255,255,255,.1);color:#fff}
+.hlab{color:#6e6e6e}
+.btn{color:#fff;border-color:rgba(255,255,255,.6);background:transparent}
+.btn:hover,.btn:active{background:rgba(255,255,255,.12)}
+#goBtn::after,#goBtn::before{background:#bdbdbd}
+.ctl{color:#7c7c7c}
 
 /* ===== v2: portrait / narrow layout ===== */
 @media (max-aspect-ratio:1/1){
@@ -393,7 +421,7 @@ function updateHeadLamp(dt){
   let fl = 1;
   if(Math.sin(t*41)*Math.sin(t*17.3) > .96 - .5*hk) fl = .12 + Math.random()*.3;     // nervous stutter, worse when they are near
   if(Math.sin(t*.7 + 1.3) > .985) fl *= .3;
-  fl *= 1 - clamp(A.windDuck||0, 0, 1)*.88;                                          // the light almost dies as a rush begins
+  fl *= 1 - clamp(A.windDuck||0, 0, 1)*.88; if(G.blackT > 0) fl = 0;                                          // the light almost dies as a rush begins
   const uvOn = G.state === 'play' && P.torch;
   headLamp.color.setHex(uvOn ? 0xb99cff : 0xd6ebff);
   headLamp.intensity = lerp(headLamp.intensity, uvOn ? 2.6*(.92 + Math.random()*.08) : (on ? .85 : 0)*fl, 1 - Math.exp(-dt*(uvOn ? 14 : (fl < .5 ? 60 : 10))));
@@ -958,6 +986,79 @@ const iceField = (function(){
   const mat = new THREE.MeshPhongMaterial({vertexColors:true, flatShading:true, shininess:110, specular:0x9fd8ff, emissive:0x0b3550, transparent:true, opacity:.9});
   const m = new THREE.Mesh(geo, mat); m.frustumCulled = false; scene.add(m); return m;
 })();
+
+/* ---- environmental storytelling: frozen crew, a ring that knelt, footprints that leave the station and do not return ---- */
+(function buildStory(){
+  const PO = {
+    ring:{x:170,z:-300,r:34,log:'THE CHOIR — They knelt round the fire and hummed one note until their lips split. At dawn the ring was empty. The snow was not.'},
+    lone:{x:-330,z:-60,r:30,log:'TERN-2 RADIO — "Kohler, if you hear this: the lamps burn what they love. Feed them or lose them. It is not the dark they hate. It is being remembered."'},
+    trail:{x:45,z:-310,r:26,log:'DR. KOHLER — Last page: "The first one came back wearing Imogen’s coat. I opened the door. I thought the light would hold."'}
+  };
+  for(const k in PO) POI[k] = {x:PO[k].x, z:PO[k].z, r:PO[k].r, log:PO[k].log, done:false};
+  const mk = (g,p,c,r)=>({g, p, c, r});
+  function bodyGeo(pose, parka){
+    const pants = 0x20242a, skin = 0xb7c5ce, frost = 0xe9f1f6, P = [];
+    const box = (w,h,d,x,y,z,c,rx)=>P.push(mk(new THREE.BoxGeometry(w,h,d),[x,y,z],c,rx?[rx,0,0]:null));
+    const ball = (r,x,y,z,c,sy)=>{ const q = mk(new THREE.SphereGeometry(r,8,6),[x,y,z],c); if(sy) q.s = [1,sy,1]; P.push(q); };
+    if(pose === 'sit'){
+      box(.36,.5,.22, 0,.55,0, parka, -.12); ball(.11, 0,.93,.03, skin); ball(.14, 0,.95,-.01, parka, .9);
+      box(.14,.14,.5, -.1,.1,.32, pants); box(.14,.14,.5, .1,.1,.32, pants); box(.12,.12,.4, -.1,.07,.7, pants); box(.12,.12,.4, .1,.07,.7, pants);
+      box(.1,.4,.1, -.24,.5,.1, parka, .5); box(.1,.4,.1, .24,.5,.1, parka, .5);
+    } else if(pose === 'kneel'){
+      box(.36,.5,.22, 0,.72,.08, parka, .45); ball(.11, 0,.98,.28, skin); ball(.14, 0,1.0,.24, parka, .9);
+      box(.14,.4,.14, -.1,.22,-.06, pants); box(.14,.4,.14, .1,.22,-.06, pants); box(.12,.12,.4, -.1,.07,-.3, pants); box(.12,.12,.4, .1,.07,-.3, pants);
+      box(.1,.4,.1, -.22,.52,.24, parka, .8); box(.1,.4,.1, .22,.52,.24, parka, .8);
+    } else {
+      box(.38,.2,.5, 0,.14,0, parka); ball(.11, 0,.15,.4, skin); ball(.14, 0,.17,.36, parka, .8);
+      box(.14,.14,.5, -.1,.1,-.5, pants); box(.14,.14,.5, .1,.1,-.5, pants); box(.1,.1,.5, .26,.1,.5, parka); box(.08,.08,.1, .26,.1,.82, skin);
+    }
+    box(.34,.035,.2, 0, pose === 'lie' ? .26 : (pose === 'kneel' ? .98 : .81), pose === 'kneel' ? .1 : 0, frost);   // snow on the shoulders
+    return mergeParts(P);
+  }
+  const parkas = [0x6b2a1c, 0x2f3a46, 0x7d7f82, 0x8a6a2a, 0x3d4a38];
+  const list = [];
+  const add = (pose,x,z,yaw,pk)=>list.push({pose,x,z,yaw,pk:parkas[pk%parkas.length]});
+  // station perimeter: they got out, then sat down
+  add('sit',-14,-26,.4,0); add('sit',21,-24,-.5,1); add('lie',-24,17,1.2,2);
+  // medevac wreck, tent camp, ice spires
+  add('sit',252,22,3.0,3); add('lie',276,-4,1.8,1); add('lie',268,30,2.4,2);
+  add('sit',-130,-165,.5,4); add('kneel',-146,-178,2.1,0); add('lie',-141,-158,.3,2);
+  add('lie',-228,190,2.5,1); add('sit',-243,205,.8,3);
+  // the choir ring: eight kneeling round a dead fire
+  { const cx = PO.ring.x, cz = PO.ring.z; for(let i=0;i<8;i++){ const a = i/8*TAU, x = cx + Math.cos(a)*3.6, z = cz + Math.sin(a)*3.6; add('kneel', x, z, Math.atan2(cx-x, cz-z), i); } }
+  // radio operator against a rock, Kohler at the end of the footprints
+  add('sit', PO.lone.x, PO.lone.z, 4.1, 1); add('lie', PO.trail.x, PO.trail.z, .6, 2);
+  const geos = [];
+  for(const b of list){
+    const g = bodyGeo(b.pose, b.pk), y = hAt(b.x,b.z) - .04;
+    const M = new THREE.Matrix4().makeRotationY(b.yaw); M.setPosition(b.x, y, b.z); g.applyMatrix4(M); geos.push(g);
+  }
+  // concatenate
+  const pos = [], nor = [], col = [], uvs = [], idx = []; let off = 0;
+  for(const g of geos){
+    const p = g.attributes.position, n = g.attributes.normal, c = g.attributes.color, u = g.attributes.uv;
+    for(let i=0;i<p.count;i++){ pos.push(p.getX(i),p.getY(i),p.getZ(i)); nor.push(n.getX(i),n.getY(i),n.getZ(i)); col.push(c.getX(i)*.9,c.getY(i)*.95,c.getZ(i)); uvs.push(u.getX(i),u.getY(i)); }
+    const I = g.index.array; for(let i=0;i<I.length;i++) idx.push(I[i]+off); off += p.count;
+  }
+  const bg = new THREE.BufferGeometry();
+  bg.setAttribute('position', new THREE.Float32BufferAttribute(pos,3)); bg.setAttribute('normal', new THREE.Float32BufferAttribute(nor,3));
+  bg.setAttribute('color', new THREE.Float32BufferAttribute(col,3)); bg.setAttribute('uv', new THREE.Float32BufferAttribute(uvs,2)); bg.setIndex(idx);
+  const bm_ = new THREE.Mesh(bg, new THREE.MeshPhongMaterial({vertexColors:true, shininess:14, specular:0x2a3340})); bm_.frustumCulled = false; worldGroup.add(bm_);
+  // scorched ground and a dead fire at the heart of the ring
+  { const cy = hAt(PO.ring.x,PO.ring.z) + .06, disk = new THREE.Mesh(new THREE.CircleGeometry(2.7,24), new THREE.MeshBasicMaterial({color:0x08080a, transparent:true, opacity:.8, depthWrite:false, polygonOffset:true, polygonOffsetFactor:-2, polygonOffsetUnits:-2}));
+    disk.rotation.x = -Math.PI/2; disk.position.set(PO.ring.x, cy, PO.ring.z); worldGroup.add(disk);
+    for(let i=0;i<7;i++){ const l = new THREE.Mesh(new THREE.CylinderGeometry(.05,.06,.9,5), new THREE.MeshPhongMaterial({color:0x17120f})); const a = i/7*TAU; l.position.set(PO.ring.x+Math.cos(a)*.35, cy+.12, PO.ring.z+Math.sin(a)*.35); l.rotation.set(Math.cos(a)*.9, 0, -Math.sin(a)*.9); worldGroup.add(l); }
+    const em = glowSprite(PO.ring.x, cy + .3, PO.ring.z, 3.2, 0xff3a1a, .16, true); worldGroup.add(em); }
+  // radio mast and a flat notebook
+  { const m = new THREE.Mesh(new THREE.CylinderGeometry(.02,.03,3.2,5), new THREE.MeshPhongMaterial({color:0x2a2f36})); m.position.set(PO.lone.x+1.2, hAt(PO.lone.x,PO.lone.z)+1.6, PO.lone.z+.4); worldGroup.add(m);
+    const nb = new THREE.Mesh(new THREE.BoxGeometry(.28,.02,.2), new THREE.MeshPhongMaterial({color:0xdcd8cc})); nb.position.set(PO.trail.x+.4, hAt(PO.trail.x,PO.trail.z)+.05, PO.trail.z+.7); nb.rotation.y = .4; worldGroup.add(nb); }
+  // footprints leaving the station
+  { const N = 96, ip = new THREE.InstancedMesh((()=>{ const q = new THREE.PlaneGeometry(.17,.38); q.rotateX(-Math.PI/2); return q; })(), new THREE.MeshBasicMaterial({color:0x56667a, transparent:true, opacity:.6, depthWrite:false, polygonOffset:true, polygonOffsetFactor:-2, polygonOffsetUnits:-2}), N);
+    const o = new THREE.Object3D(), pt = s=>[lerp(12,PO.trail.x,s) + Math.sin(s*9)*7*(1-s*.3), lerp(-30,PO.trail.z,s)];
+    for(let i=0;i<N;i++){ const s = i/(N-1)*.985, a = pt(s), b = pt(s+.01), dx = b[0]-a[0], dz = b[1]-a[1], l = Math.hypot(dx,dz)||1, side = i%2 ? 1 : -1;
+      const x = a[0] + (-dz/l)*.22*side, z = a[1] + (dx/l)*.22*side; o.position.set(x, hAt(x,z)+.04, z); o.rotation.set(0, Math.atan2(dx,dz) + (Math.random()-.5)*.15, 0); o.updateMatrix(); ip.setMatrixAt(i, o.matrix); }
+    worldGroup.add(ip); }
+})();
 (function buildWreck(){
   const g = new THREE.Group(); g.position.set(POI.wreck.x, hAt(POI.wreck.x,POI.wreck.z)+.4, POI.wreck.z); g.rotation.y = .6; g.rotation.z = -.06; worldGroup.add(g);
   const body = pm(0xd9dde2), stripe = pm(0xc0302a), dark = pm(0x20252b);
@@ -1326,9 +1427,10 @@ function updatePosts(dt){
    LIGHT ZONES (beacons + flares)
    ========================================================= */
 const flares = [];     // {x,y,z,vx,vy,vz,landed,life,mesh,glow,light,lightIdx,fxT}
+function beaconR(b){ const p = b.power === undefined ? 1 : b.power; return BEACON_R * (.5 + .5*smooth(0,.3,p)); }   // a failing lamp shrinks its circle of safety
 function zoneList(out){
   out.length = 0;
-  for(const b of beacons) if(b.lit) out.push({x:b.x,z:b.z,r:BEACON_R,dps:46});
+  for(const b of beacons) if(b.lit) out.push({x:b.x,z:b.z,r:beaconR(b),dps:46});
   for(const f of flares) if(f.landed) out.push({x:f.x,z:f.z,r:13,dps:30});
   return out;
 }
@@ -2894,6 +2996,7 @@ function updateBatForm(e, dt){
   if(k >= 1){ endBatForm(e); e.attackCd = Math.max(e.attackCd, .8); e.spawnT = Math.max(e.spawnT, 1); }
 }
 function damageEnemy(e, dmg, head, pt){
+  if(e.phantom){ vanishPhantom(e); return; }
   if(e.mState === 2){ if(e.elder){ dmg *= .3; forceReform(e); } }       // elders are driven out of bat form when hit; thrall bats die to one clean shot
   e.hp -= dmg; e.flinch = .22; e.hitFlashT = .12; G.hitsLanded++;
   // blood
@@ -3017,6 +3120,64 @@ function vampRush(e){
   setTimeout(()=>playGrowl(e.x, e.z, e.elder), 250);
   for(const o of enemies){ if(o === e || !o.active || o.dead || o.mode !== 'stalk') continue; if(Math.hypot(o.x - e.x, o.z - e.z) < (e.elder ? 80 : 55)) o.modeT = Math.min(o.modeT, rand(.3, e.elder ? 1.2 : 2.4)); }
 }
+
+/* ---- fake-outs: scares that never hurt you. Phantom watchers, footsteps with nobody there, a dying lamp, scratching in the dark ---- */
+const FK = {t: 30, phantom: null, steps: null, last: ''};
+function fakeoutsReset(){ FK.t = rand(26,40); if(FK.phantom) vanishPhantom(FK.phantom, true); FK.phantom = null; FK.steps = null; G.blackT = 0; }
+function vanishPhantom(e, silent){
+  if(!e) return;
+  if(!silent){ smokeBurst(e.x, e.y + 1.2, e.z, 10); playWhisperLaugh(e.x, e.z, false); }
+  e.phantom = false; e.active = false; e.root.visible = false; e.hp = 1; if(FK.phantom === e) FK.phantom = null;
+}
+function startPhantom(){
+  for(let tries=0; tries<8; tries++){
+    const a = P.yaw + (Math.random()<.5?-1:1)*rand(1.2,2.4), d = rand(26,38), x = P.x - Math.sin(a)*d, z = P.z - Math.cos(a)*d;
+    if(Math.hypot(x,z) > WORLD_R - 40) continue;
+    const e = spawnEnemy('thrall', x, z); if(!e) return;
+    e.phantom = true; e.hp = 1e9; e.phT = 0; e.phSeen = 0; e.phLost = 0; FK.phantom = e; return;
+  }
+}
+function updatePhantom(e, dt){
+  e.phT += dt;
+  const dx = P.x - e.x, dz = P.z - e.z, dist = Math.hypot(dx,dz) || .001, ux = dx/dist, uz = dz/dist;
+  e.yaw = Math.atan2(dx,dz); e.y = hAt(e.x,e.z); e.root.rotation.y = e.yaw; e.root.position.set(e.x, e.y, e.z);
+  const fx = -Math.sin(P.yaw), fz = -Math.cos(P.yaw), seen = (fx*(-ux) + fz*(-uz)) > .82 && dist < 75;
+  e.armL.rotation.set(.05,0,.08); e.armR.rotation.set(.05,0,-.08); e.foreL.rotation.x = e.foreR.rotation.x = -.15;
+  e.headG.rotation.set(.12 + Math.sin(e.phT*.7)*.03, Math.sin(e.phT*.5)*.06, 0);
+  e.legL.rotation.x = e.legR.rotation.x = 0; e.shinL.rotation.x = e.shinR.rotation.x = 0; e.body.rotation.set(0,0,0);
+  const gl = seen ? 1 : .3; e.eyeMat.color.setRGB(.9*gl, .03, .03);
+  if(seen){ e.phSeen += dt; e.phLost = 0; }
+  else if(e.phSeen > .9){ e.phLost += dt; if(e.phLost > .22){ vanishPhantom(e); return; } }   // look away after really seeing it, and it is gone
+  if(e.phT > 32 || dist < 12){ vanishPhantom(e, true); return; }
+  if(dist < G.nearest){ G.nearest = dist; G.nearestE = e; }
+}
+function playScratch(pan){
+  if(!A.ok) return; const t = A.ctx.currentTime, o = sfxOut(pan, .8, .35);
+  [0,.55,.95,1.55,1.75,2.5,2.62,3.3].forEach(d=>{ nburst(t+d,.07,.55,o,'lowpass',420,140,1); nburst(t+d+.01,.05,.35,o,'bandpass',1800,900,3); });
+  for(let i=0;i<14;i++) nburst(t + 3.6 + i*.06, .05, .25, o, 'bandpass', rand(1500,3200), rand(900,1800), 4);      // claws dragging
+}
+function updateFakeouts(dt){
+  if(G.state !== 'play') return;
+  if(G.blackT > 0){ G.blackT -= dt; if(G.blackT <= 0 && Math.random() < .65){ playWhisper(Math.random()<.5?-.8:.8, .45); } }
+  if(FK.steps){
+    const q = FK.steps; q.t -= dt;
+    if(q.t <= 0){
+      if(q.n < q.total){ const d = lerp(15, 4.5, q.n/(q.total-1)); playVStep(P.x - Math.sin(q.a)*d, P.z - Math.cos(q.a)*d, false, false); q.n++; q.t = rand(.52,.66); }
+      else if(q.n === q.total){ q.n++; q.t = 1.3; }
+      else { playBehind(); playWhisper(Math.random()<.5?-.8:.8, .4); FK.steps = null; }
+    }
+  }
+  if(G.nearest > 35 && !FK.phantom && !FK.steps && G.blackT <= 0) FK.t -= dt;
+  if(FK.t <= 0){
+    FK.t = rand(42,75);
+    const opts = ['steps','phantom','black','scratch','whisper'].filter(k=>k !== FK.last); const k = opts[Math.floor(Math.random()*opts.length)]; FK.last = k;
+    if(k === 'steps') FK.steps = {n:0, t:.2, a:P.yaw + Math.PI + rand(-.6,.6), total:7};
+    else if(k === 'phantom') startPhantom();
+    else if(k === 'black'){ G.blackT = 2.4; playDry(); }
+    else if(k === 'scratch') playScratch(Math.random()<.5?-.9:.9);
+    else { playWhisper(Math.random()<.5?-.85:.85, .55); setTimeout(()=>{ if(G.state === 'play') playBehind(); }, 900); }
+  }
+}
 function updateEnemy(e, dt){
   if(!e.active) return;
   if(e.dead){
@@ -3056,6 +3217,7 @@ function updateEnemy(e, dt){
     e.eyeMat.color.setRGB(t < 2.6 ? Math.max(0,.9 - t*.2 + (Math.random()-.5)*.5*(t<2.4?1:0)) : Math.max(0, .35 - (t-2.6)*.5), 0, 0);
     return;
   }
+  if(e.phantom){ updatePhantom(e, dt); return; }
   e.spawnT += dt; e.stun = Math.max(0, e.stun - dt); e.flinch = Math.max(0, e.flinch - dt); e.atkAnim = Math.max(0, e.atkAnim - dt);
   e.attackCd = Math.max(0, e.attackCd - dt); e.blinkCd -= dt; e.shriekCd -= dt;
   const dx = P.x - e.x, dz = P.z - e.z, dist = Math.hypot(dx,dz) || .001;
@@ -3222,12 +3384,37 @@ const BEACON_HINTS = [
   'BEACON 1 OF 3 LIT — THE DARK PULLS BACK', 'BEACON 2 OF 3 LIT — THEY ARE ANGRY NOW', 'ALL BEACONS LIT — HOLD THE LINE UNTIL DAWN'
 ];
 function lightBeacon(b){
-  b.lit = true; b.progress = 0; G.lit++; G.hunt = 0;
+  b.lit = true; b.progress = 0; b.power = 1; b.warn = 0; G.lit++; G.hunt = 0;
   b.lampMat.color.setRGB(1,.95,.8); b.lampGlow.material.opacity = 1; b.beam.material.opacity = .22; b.posts.visible = true;
   b.blink.visible = false; b.panel.material.color.setHex(0xffe08a);
   playBoom(); G.flash = 1; G.shake = Math.max(G.shake,.35);
   say(BEACON_HINTS[G.lit-1], G.lit<3 ? 'Inside the light you are safe, warm, and recharged.' : 'The sun is coming back. Survive.', 'good', 5200);
-  if(G.lit === 3){ G.dawnActive = true; G.dawnT = 0; }
+  if(G.lit === 3){ if(!G.dawnActive){ G.dawnActive = true; G.dawnT = 0; } else say('DAWN RESUMES', 'The light holds again.', 'good', 3000); }
+}
+function failBeacon(b){
+  b.lit = false; b.progress = 0; b.power = 0; G.lit = Math.max(0, G.lit - 1); G.hunt = 0;
+  b.lampMat.color.setHex(0x3a0a0a); b.lampGlow.material.opacity = 0; b.beam.material.opacity = 0; b.posts.visible = false; b.blink.visible = true; b.panel.material.color.setHex(0x40ff90);
+  say('BEACON ' + (b.i+1) + ' HAS FAILED', G.dawnActive ? 'Dawn has stalled. Relight it.' : 'The dark is coming back through the gap.', 'warn', 5000);
+  playIceBoom(0,.9); G.shake = Math.max(G.shake||0, .3); G.pulse = Math.max(G.pulse||0, 1);
+}
+function updateBeaconPower(dt){
+  const t = G.time;
+  for(const b of beacons){
+    if(!b.lit){ b.fl = 1; continue; }
+    if(b.power === undefined) b.power = 1;
+    let drain = (1/130) * (1 + G.gust*.7), press = 0;
+    for(const e of enemies) if(e.active && !e.dead && !e.phantom && Math.hypot(e.x-b.x, e.z-b.z) < BEACON_R + 30) press++;
+    drain *= 1 + Math.min(press,6)*.12;
+    b.power = Math.max(0, b.power - drain*dt);
+    if(b.power < .3 && !b.warn){ b.warn = 1; say('BEACON ' + (b.i+1) + ' IS FAILING', 'Hold USE at its generator to feed the lamp.', 'warn', 4200); playGroan(0,.5); }
+    if(b.power > .45) b.warn = 0;
+    if(b.power <= 0){ failBeacon(b); continue; }
+    const p = b.power, low = 1 - clamp(p/.3,0,1);
+    b.fl = p > .3 ? 1 : clamp(.3 + .7*Math.abs(Math.sin(t*(7 + low*16) + b.i*3)) * (Math.random() < .25 + low*.3 ? .35 : 1), 0, 1);
+    b.lampMat.color.setRGB(b.fl, b.fl*lerp(.5,.95,p), b.fl*lerp(.28,.8,p));
+    b.lampGlow.material.opacity *= b.fl*(.4 + .6*p); b.beam.material.opacity *= b.fl*(.35 + .65*p);
+    const sc = .5 + .5*smooth(0,.3,p); b.posts.scale.set(sc,1,sc);
+  }
 }
 function updateBeacons(dt, nearBeacon){
   const t = G.time;
@@ -3235,10 +3422,11 @@ function updateBeacons(dt, nearBeacon){
     if(!b.lit){ b.blink.material.opacity = Math.sin(t*3.2 + b.i) > .4 ? 1 : .08; }
     else { b.lampGlow.material.opacity = .85 + Math.sin(t*4+b.i)*.1; b.beam.material.opacity = .16 + Math.sin(t*2+b.i)*.04; }
   }
+  updateBeaconPower(dt);
   // choose nearest lit beacon to drive the pooled light
   let best = null, bd = 1e9;
   for(const b of beacons) if(b.lit){ const d = Math.hypot(b.x-P.x,b.z-P.z); if(d < bd){ bd = d; best = b; } }
-  if(best && bd < 150){ beaconLight.position.set(best.x, best.y+9, best.z); beaconLight.intensity = 5.2 * smooth(150,70,bd); } else beaconLight.intensity = 0;
+  if(best && bd < 150){ beaconLight.position.set(best.x, best.y+9, best.z); beaconLight.intensity = 5.2 * smooth(150,70,bd) * (best.fl === undefined ? 1 : best.fl) * (.35 + .65*(best.power === undefined ? 1 : best.power)); } else beaconLight.intensity = 0;
 }
 
 /* =========================================================
@@ -3302,8 +3490,9 @@ function updateWeather(dt){
 const _gcA = new THREE.Color(), _gcB = new THREE.Color(), _dsun = new THREE.Vector3(), _bsun = new THREE.Vector3(), _ld = new THREE.Vector3(), _dd = new THREE.Vector3();
 function updateDawn(dt){
   if(G.dawnActive){
-    G.dawnT += dt;
+    if(G.lit >= 3) G.dawnT += dt;          // the sun only climbs while all three lamps burn
     G.dawn = smooth(0, 1, G.dawnT / DAWN_DUR);
+    if(G.dawnT > DAWN_DUR*.5 && !G.reveal){ G.reveal = true; say('THE LAST LOG', 'The crew did not die here. They were kept. The light does not burn them. It reminds them.', '', 8000); }
     if(G.dawnT >= DAWN_DUR && G.state === 'play') endGame(true);
   }
   const d = G.dawn, E = ENVS[ENV_KEY], L = (a,b,t)=>a+(b-a)*t;
@@ -3449,6 +3638,7 @@ function updateHUD(dt){
     let nd = 1e9; for(const b of beacons) if(!b.lit){ nd = Math.min(nd, Math.hypot(b.x-P.x,b.z-P.z)); }
     obj = 'LIGHT THE SUNLAMP BEACONS  ' + G.lit + ' / 3   ·   NEAREST ' + Math.round(nd) + 'm';
   } else obj = 'SURVIVE UNTIL DAWN  ·  ' + Math.max(0, Math.ceil(DAWN_DUR - G.dawnT)) + 's';
+  { const fb = beacons.find(b => b.lit && b.power !== undefined && b.power < .3); if(fb) obj += '   ·   FEED BEACON ' + (fb.i+1); }
   if(obj !== lastObj){ elH.obj.textContent = obj; lastObj = obj; }
   drawCompass();
 }
@@ -3471,7 +3661,7 @@ function update(dt){
   let warm = Math.hypot(P.x, P.z) < 17;
   for(const f of postFires) if(Math.hypot(P.x-f.x, P.z-f.z) < 9) warm = true;
   for(const zn of _zones) if(Math.hypot(P.x-zn.x, P.z-zn.z) < zn.r) { warm = true; }
-  const inBeaconLight = beacons.some(b => b.lit && Math.hypot(P.x-b.x, P.z-b.z) < BEACON_R);
+  const inBeaconLight = beacons.some(b => b.lit && Math.hypot(P.x-b.x, P.z-b.z) < beaconR(b));
   if(warm){ P.warmth = Math.min(100, P.warmth + 5.5*dt); }
   else {
     P.warmth -= (.5 + G.gust*.45 + (P.sprint ? .15 : 0)) * dt;
@@ -3485,6 +3675,8 @@ function update(dt){
   // beacon interaction
   nearBeacon = null;
   for(const b of beacons) if(!b.lit && Math.hypot(P.x-b.genX, P.z-b.genZ) < 5.2) nearBeacon = b;
+  let nearFuel = null; for(const b of beacons) if(b.lit && (b.power === undefined ? 1 : b.power) < .985 && Math.hypot(P.x-b.genX, P.z-b.genZ) < 5.2) nearFuel = b;
+  for(const b of beacons) b.refuelNow = false;
   let promptText = '';
   let activating = false;
   if(nearBeacon){
@@ -3492,12 +3684,14 @@ function update(dt){
     else nearBeacon.progress = Math.max(0, nearBeacon.progress - dt*.5);
     promptText = isTouch ? 'HOLD USE TO IGNITE THE SUNLAMP' : 'HOLD [E] TO IGNITE THE SUNLAMP';
   }
+  if(nearFuel && !nearBeacon){ promptText = isTouch ? 'HOLD USE TO FEED THE LAMP' : 'HOLD [E] TO FEED THE LAMP'; if(IN.use){ nearFuel.power = Math.min(1, nearFuel.power + dt/4); nearFuel.refuelNow = true; G.hunt = 1; activating = true; } }
   for(const b of beacons) if(b !== nearBeacon && !b.lit) b.progress = Math.max(0, b.progress - dt);
-  if(!beacons.some(b=>b.progress>0)) G.hunt = 0;
+  if(!beacons.some(b=>b.progress>0 || b.refuelNow)) G.hunt = 0;
   chargeSound(activating);
-  elH.prompt.classList.toggle('on', !!nearBeacon);
-  if(nearBeacon){ if(promptText !== lastPrompt){ elH.pT.textContent = promptText; lastPrompt = promptText; } elH.progF.style.width = (nearBeacon.progress*100) + '%'; }
-  elH.use.style.display = (isTouch && nearBeacon) ? 'flex' : 'none';
+  const nearAny = nearBeacon || nearFuel;
+  elH.prompt.classList.toggle('on', !!nearAny);
+  if(nearAny){ if(promptText !== lastPrompt){ elH.pT.textContent = promptText; lastPrompt = promptText; } elH.progF.style.width = ((nearBeacon ? nearBeacon.progress : nearFuel.power)*100) + '%'; }
+  elH.use.style.display = (isTouch && nearAny) ? 'flex' : 'none';
 
   spawnLogic(dt);
   for(const e of enemies) updateEnemy(e, dt);
@@ -3505,6 +3699,7 @@ function update(dt){
   updateBeacons(dt);
   updateCrates(dt);
   updatePosts(dt);
+  updateFakeouts(dt);
 
   // heartbeat when something is close
   G.beatT -= dt;
@@ -4181,7 +4376,7 @@ function resetGame(){
   G.time = 0; G.dawn = 0; G.dawnActive = false; G.dawnT = 0; G.lit = 0; G.gust = 0; G.gustTarget = 0; G.gustT = 55; G.spawnT = 38; G.hunt = 0;
   G.kills = 0; G.heads = 0; G.shots = 0; G.hitsLanded = 0; G.shake = 0; G.flash = 0; G.dmgFlash = 0; G.beatT = 0;
   Object.assign(P, {x:0,y:0,z:26,vy:0,yaw:0,pitch:0,vx:0,vz:0,hp:100,warmth:100,battery:100,mag:MAG,reserve:25,crouch:0,crouchT:false,breath:100,winded:false,holding:false,steady:0,stillT:0,bolt:0,flares:3,cool:0,reload:0,onGround:true,aim:0,recoil:0,torch:false,sprint:false,flinchT:0,kick:0,bob:0,stepD:0,_coldMsg:false,_edge:0});
-  P.y = hAt(P.x,P.z) + 1.7; P.wep = 0; P.axe = 0; P.swapT = 0; setWep(0, true);
+  P.y = hAt(P.x,P.z) + 1.7; P.wep = 0; P.axe = 0; P.swapT = 0; setWep(0, true); G.reveal = false; G.blackT = 0; fakeoutsReset();
   for(const e of enemies){ e.active = false; e.dead = false; e.root.visible = false; }
   for(const f of flares){ scene.remove(f.mesh); scene.remove(f.glow); }
   flares.length = 0; flareLights.forEach(l=>l.intensity = 0);
