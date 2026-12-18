@@ -85,6 +85,7 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block;background:
 #bFire{width:92px;height:92px;right:calc(26px + env(safe-area-inset-right));bottom:calc(30px + env(safe-area-inset-bottom));border-color:rgba(255,120,120,.7);font-size:12px}
 #bAim{width:60px;height:60px;right:calc(130px + env(safe-area-inset-right));bottom:calc(36px + env(safe-area-inset-bottom))}
 #bRel{width:54px;height:54px;right:calc(150px + env(safe-area-inset-right));bottom:calc(104px + env(safe-area-inset-bottom))}
+#bSwp{width:54px;height:54px;right:calc(212px + env(safe-area-inset-right));bottom:calc(112px + env(safe-area-inset-bottom));border-color:rgba(190,230,255,.8);font-size:10px}
 #bFlr{width:54px;height:54px;right:calc(88px + env(safe-area-inset-right));bottom:calc(132px + env(safe-area-inset-bottom));border-color:rgba(255,160,80,.7)}
 #bZoom{width:50px;height:50px;right:calc(206px + env(safe-area-inset-right));bottom:calc(40px + env(safe-area-inset-bottom));border-color:rgba(127,224,240,.8);color:#9fefff;font-size:12px}
 #bTor{width:54px;height:54px;right:calc(24px + env(safe-area-inset-right));bottom:calc(138px + env(safe-area-inset-bottom));border-color:rgba(181,140,255,.7)}
@@ -233,7 +234,7 @@ h1{margin:0;font-family:'Big Shoulders Display',Impact,sans-serif;font-weight:90
   <div class="abs" id="msg"></div>
   <div class="abs" id="xh"><i></i><i></i><i></i><i></i><i></i></div>
   <div class="abs" id="hit"></div>
-  <div class="abs" id="ammo"><div class="wn"><b>M24 · BOLT</b><em id="aZ">—</em></div><div class="pips" id="aP"></div><div class="n" id="aN">8<span> / 24</span></div><div class="rl"><i id="aR"></i></div><div class="s" id="aS"></div></div>
+  <div class="abs" id="ammo"><div class="wn"><b id="aW">M24 · BOLT</b><em id="aZ">—</em></div><div class="pips" id="aP"></div><div class="n" id="aN">8<span> / 24</span></div><div class="rl"><i id="aR"></i></div><div class="s" id="aS"></div></div>
   <div class="abs" id="prompt"><div id="pT">HOLD [E]</div><div id="prog"><div id="progF"></div></div></div>
 </div>
 
@@ -242,6 +243,7 @@ h1{margin:0;font-family:'Big Shoulders Display',Impact,sans-serif;font-weight:90
   <div class="tb" id="bFire">FIRE</div>
   <div class="tb" id="bAim">SCOPE</div>
   <div class="tb" id="bRel">RELOAD</div>
+  <div class="tb" id="bSwp">SWAP</div>
   <div class="tb" id="bFlr">FLARE</div>
   <div class="tb" id="bTor">UV</div>
   <div class="tb" id="bZoom" style="display:none">6×</div>
@@ -1872,6 +1874,40 @@ float vn(vec3 x){ vec3 i=floor(x), f=fract(x); f=f*f*(3.-2.*f); return mix(mix(m
   muzzleFlash.position.set(0,.004,-1.0); muzzleFlash.scale.set(.55,.55,1); vmGun.add(muzzleFlash);
   vm.position.set(.13,-.135,-.34); camera.add(vm);
 })();
+
+const vmAlt = new THREE.Group(); vm.add(vmAlt);
+const vmFG = new THREE.Group(), vmAX = new THREE.Group(), vmUV = new THREE.Group(); vmAlt.add(vmFG, vmAX, vmUV); vmFG.visible = vmAX.visible = vmUV.visible = false;
+let uvLens2;
+(function buildAltViewmodels(){
+  const M = c=>new THREE.MeshPhongMaterial({color:c, emissive:new THREE.Color(c).multiplyScalar(.3), shininess:45, specular:0x39414c, fog:false});
+  const add = (g, geo, c, x,y,z, rx,ry,rz, sx,sy,sz)=>{ const m = new THREE.Mesh(geo, M(c)); m.position.set(x,y,z); m.rotation.set(rx||0,ry||0,rz||0); m.scale.set(sx||1,sy||1,sz||1); m.frustumCulled = false; g.add(m); return m; };
+  const glove = 0xe4eaef, sleeve = 0x1b221f;
+  const hand = (g, x,y,z)=>{ add(g, new THREE.BoxGeometry(.075,.085,.08), glove, x,y,z); add(g, new THREE.CylinderGeometry(.04,.046,.26,8), sleeve, x,y-.05,z+.15, Math.PI/2.4,0,0); };
+  // flare pistol: fat orange-red barrel, dark frame
+  add(vmFG, new THREE.BoxGeometry(.05,.075,.2), 0x1a1d22, 0,0,-.08);
+  add(vmFG, new THREE.CylinderGeometry(.03,.03,.2,10), 0xc2441f, 0,.012,-.24, Math.PI/2,0,0);
+  add(vmFG, new THREE.CylinderGeometry(.034,.034,.025,10), 0x15171b, 0,.012,-.345, Math.PI/2,0,0);
+  add(vmFG, new THREE.BoxGeometry(.044,.11,.055), 0x24282e, 0,-.085,.0, .3,0,0);
+  add(vmFG, new THREE.BoxGeometry(.01,.03,.05), 0x0e0f12, 0,-.05,-.04);
+  hand(vmFG, 0,-.095,.01);
+  vmFG.position.set(.0,.0,.0); vmFG.rotation.set(.04,0,0);
+  // ice axe: wooden shaft, steel head with pick
+  add(vmAX, new THREE.CylinderGeometry(.015,.017,.52,8), 0x4a3524, 0,.22,0);
+  add(vmAX, new THREE.CylinderGeometry(.019,.019,.16,8), 0x15161a, 0,.02,0);
+  add(vmAX, new THREE.BoxGeometry(.02,.05,.15), 0xa9b8c6, 0,.47,-.02);
+  add(vmAX, new THREE.ConeGeometry(.016,.17,5), 0xa9b8c6, 0,.47,.15, Math.PI/2,0,0);
+  add(vmAX, new THREE.BoxGeometry(.014,.07,.05), 0x8fa0b0, 0,.5,-.1);
+  hand(vmAX, 0,.0,0);
+  vmAX.position.set(.02,-.03,-.06); vmAX.rotation.set(-.55,0,.12);
+  // UV lamp: black body, wide bell, violet lens
+  add(vmUV, new THREE.CylinderGeometry(.034,.034,.3,10), 0x14161a, 0,0,-.12, Math.PI/2,0,0);
+  add(vmUV, new THREE.CylinderGeometry(.065,.04,.09,12), 0x1c1f25, 0,0,-.3, Math.PI/2,0,0);
+  uvLens2 = add(vmUV, new THREE.CylinderGeometry(.058,.058,.008,12), 0x2a1a4a, 0,0,-.348, Math.PI/2,0,0); uvLens2.material = new THREE.MeshBasicMaterial({color:0x2a1a4a, fog:false});
+  add(vmUV, new THREE.BoxGeometry(.045,.1,.05), 0x24282e, 0,-.075,-.02, .25,0,0);
+  add(vmUV, new THREE.BoxGeometry(.012,.012,.1), 0x7f5bd9, .036,.03,-.12);
+  hand(vmUV, 0,-.085,.0);
+  vmUV.position.set(.0,.0,.0);
+})();
 const torchCone = new THREE.Mesh(
   new THREE.CylinderGeometry(.015, 3.4, 15, 18, 1, true),
   new THREE.MeshBasicMaterial({color:0xa585ff, transparent:true, opacity:.075, blending:THREE.AdditiveBlending, depthWrite:false, side:THREE.DoubleSide, fog:false})
@@ -2236,6 +2272,8 @@ addEventListener('keydown', e=>{
   const k = e.code; keys[k] = true;
   if(G.state !== 'play') return;
   if(k === 'KeyR') IN.pressed.reload = true;
+  if(k === 'KeyQ') IN.pressed.swap = true;
+  if(k === 'Digit1') IN.pressed.wep = 1; if(k === 'Digit2') IN.pressed.wep = 2; if(k === 'Digit3') IN.pressed.wep = 3; if(k === 'Digit4') IN.pressed.wep = 4;
   if(k === 'KeyF' || k === 'KeyG') IN.pressed.flare = true;
   if(k === 'KeyT' || k === 'KeyL') IN.pressed.torch = true;
   if(k === 'KeyV' || k === 'KeyZ') IN.pressed.zoom = 1;
@@ -2274,6 +2312,7 @@ function initTouch(){
   bindBtn('bFire', ()=>{ IN.fire = true; }, ()=>{ IN.fire = false; });
   bindBtn('bAim', ()=>{ IN.aim = !IN.aim; $('bAim').classList.toggle('on', IN.aim); }, null);
   bindBtn('bRel', ()=>{ IN.pressed.reload = true; }, null);
+  bindBtn('bSwp', ()=>{ IN.pressed.swap = true; }, null);
   bindBtn('bFlr', ()=>{ IN.pressed.flare = true; }, null);
   bindBtn('bTor', ()=>{ IN.pressed.torch = true; }, null);
   bindBtn('bZoom', ()=>{ IN.pressed.zoom = 1; }, null);
@@ -2431,7 +2470,7 @@ function updatePlayer(dt){
   P.steady = lerp(P.steady, Math.min(1, steadyT), 1 - Math.exp(-dt*5));
   if(IN.pressed.zoom){ const dz = IN.pressed.zoom; IN.pressed.zoom = 0; if(P.aim > .5){ P.zoom = ((P.zoom + (dz > 0 ? 1 : 2)) % 3); if(IN.pressed.zoomWheel) {} drawReticle(); } }
   // aim
-  const wantAim = IN.aim && P.reload <= 0 && !P.sprint;
+  const wantAim = IN.aim && P.wep === 0 && P.reload <= 0 && !P.sprint;
   P.aim = lerp(P.aim, wantAim ? 1 : 0, 1 - Math.exp(-dt * 14));
 }
 
@@ -2439,6 +2478,7 @@ function updatePlayer(dt){
    WEAPONS
    ========================================================= */
 function startReload(){
+  if(P.wep !== 0) return;
   if(P.reload > 0 || P.mag >= MAG || P.reserve <= 0) return;
   P.reload = RELOAD_T; P.reloadStage = 0; playReload(0);
 }
@@ -2450,16 +2490,23 @@ function updateWeapon(dt){
     if(before > .55 && P.reload <= .55) playReload(1);
     if(P.reload <= 0){ const need = MAG - P.mag, take = Math.min(need, P.reserve); P.mag += take; P.reserve -= take; P.reload = 0; }
   }
+  P.swapT = Math.max(0, (P.swapT || 0) - dt/.38); P.axe = Math.max(0, (P.axe || 0) - dt*1.7);
+  if(IN.pressed.swap) setWep(((P.wep||0) + 1) % 4);
+  else if(IN.pressed.wep) setWep(IN.pressed.wep - 1);
   if(IN.pressed.reload) startReload();
-  if(IN.fire && P.cool <= 0 && P.reload <= 0){
-    if(P.mag > 0) fire(); else { playDry(); P.cool = .3; startReload(); }
+  if(IN.fire && P.cool <= 0 && P.reload <= 0 && (P.swapT||0) < .5){
+    if(P.wep === 0){ if(P.mag > 0) fire(); else { playDry(); P.cool = .3; startReload(); } }
+    else if(P.wep === 1) fireFlareGun();
+    else if(P.wep === 2) swingAxe();
   }
+  // UV beam: held, drains the cell
+  if(P.wep === 3){ IN.pressed.torch = false; const want = IN.fire && P.battery > 2 && (P.swapT||0) < .5; if(IN.fire && !want && P.battery <= 2 && !P._uvw){ P._uvw = true; say('UV CELL EMPTY', 'Recharge inside a beacon light.', 'warn', 1800); } if(!IN.fire) P._uvw = false; if(want !== P.torch){ P.torch = want; if(want) playUvOn(); } }
   // torch
   if(IN.pressed.torch){
     if(P.torch){ P.torch = false; }
     else if(P.battery > 4){ P.torch = true; } else say('UV CELL EMPTY', 'Recharge inside a beacon light.', 'warn', 2000);
   }
-  if(P.torch){ P.battery -= dt * 1.7; if(P.battery <= 0){ P.battery = 0; P.torch = false; say('UV CELL DEPLETED', '', 'warn', 1800); } }
+  if(P.torch){ P.battery -= dt * (P.wep === 3 ? 2.1 : 1.7); if(P.battery <= 0){ P.battery = 0; P.torch = false; say('UV CELL DEPLETED', '', 'warn', 1800); } }
   torchLight.intensity = P.torch ? 2.6 * (.92 + Math.random()*.08) : 0;
   torchCone.visible = P.torch;
   uvLens.material.color.setHex(P.torch ? 0xc9a8ff : 0x2a1a4a);
@@ -2471,6 +2518,67 @@ function updateWeapon(dt){
   P.recoil = Math.max(0, P.recoil - dt * 6);
   P.kick = Math.max(0, P.kick - dt * 5);
   muzzleFlash.material.opacity = Math.max(0, muzzleFlash.material.opacity - dt * 22);
+}
+
+/* ---- weapon slots: 1 rifle · 2 flare gun · 3 ice axe · 4 UV beam ---- */
+const WEP_NAME = ['M24 · BOLT','FLARE GUN','ICE AXE','UV BEAM'], WEP_TAG = ['','HOT','SILENT','HOLD'];
+function playSwap(){ if(!A.ok) return; const t = A.ctx.currentTime, o = sfxOut(0,.4,.05); nburst(t,.05,.4,o,'bandpass',1400,700,2); tone(180,'square',t+.04,.04,.1,o); }
+function playUvOn(){ if(!A.ok) return; const t = A.ctx.currentTime, o = sfxOut(0,.4,.2); tone(2100,'sine',t,.14,.05,o,3400); tone(70,'sawtooth',t,.2,.05,o,110); }
+function playFlareGun(){ if(!A.ok) return; const t = A.ctx.currentTime, o = sfxOut(0,.8,.55); nburst(t,.1,.9,o,'lowpass',2600,260,.7); tone(150,'sine',t,.16,.7,o,55); nburst(t+.04,1.1,.22,o,'bandpass',4600,2200,.7); }
+function playAxe(hit){ if(!A.ok) return; const t = A.ctx.currentTime, o = sfxOut(0,hit?.7:.35,.08);
+  nburst(t,.2,.35,o,'bandpass',900,2600,1.2);
+  if(hit){ nburst(t+.12,.08,.9,o,'lowpass',900,140,.8); tone(95,'sine',t+.12,.14,.7,o,50); nburst(t+.12,.04,.5,o,'highpass',3500,0,1); } }
+function setWep(n, quiet){
+  if(P.wep === 3 && n !== 3) P.torch = false;
+  P.wep = n; P.reload = 0; P.swapT = quiet ? 0 : 1; P.cool = Math.max(P.cool || 0, quiet ? 0 : .3);
+  if(n !== 0){ IN.aim = false; const ba = $('bAim'); if(ba) ba.classList.remove('on'); }
+  const f = $('bFire'); if(f) f.textContent = ['FIRE','FIRE','SWING','BEAM'][n];
+  const ba = $('bAim'), br = $('bRel'); if(ba) ba.style.display = n === 0 ? 'flex' : 'none'; if(br) br.style.display = n === 0 ? 'flex' : 'none';
+  vmGun.visible = n === 0; vmFG.visible = n === 1; vmAX.visible = n === 2; vmUV.visible = n === 3;
+  const w = $('aW'); if(w) w.textContent = WEP_NAME[n];
+  if(!quiet) playSwap();
+}
+function plantFlare(x,y,z){
+  const m = new THREE.Mesh(flareGeo, new THREE.MeshBasicMaterial({color:0xff6a3a})); scene.add(m);
+  const gl = glowSprite(0,0,0,2.2,0xff6a3a,.9,true); scene.add(gl);
+  const f = {x,y,z, vx:0, vy:0, vz:0, landed:true, life:22, mesh:m, glow:gl, lightIdx:-1, t:0};
+  const used = flares.filter(q=>q.lightIdx>=0).map(q=>q.lightIdx);
+  let idx = [0,1].find(i=>!used.includes(i));
+  if(idx === undefined){ const old = flares.find(q=>q.lightIdx>=0); if(old){ idx = old.lightIdx; old.lightIdx = -1; old.life = Math.min(old.life, 1.2); } else idx = 0; }
+  f.lightIdx = idx; flares.push(f);
+}
+function fireFlareGun(){
+  if(P.flares <= 0){ playDry(); P.cool = .45; say('NO FLARES', 'Search the supply crates.', 'warn', 1400); return; }
+  P.flares--; P.cool = 1.25; P.kick = 1; P.recoil = 1; G.shots++; G.flash = Math.max(G.flash||0, .25); hemi.intensity += .25;
+  playFlareGun();
+  camera.getWorldDirection(_fwd); camera.getWorldPosition(_org);
+  _fwd.x += (Math.random()-.5)*.012; _fwd.y += (Math.random()-.5)*.012; _fwd.z += (Math.random()-.5)*.012; _fwd.normalize();
+  P.pitch += .02;
+  const R = ballistics(_org, _fwd), d = R.point.distanceTo(_org);
+  for(let i=0;i<10;i++){ const u = i/9*Math.min(d,40); fxAdd.spawn(_org.x+_fwd.x*u, _org.y-.12+_fwd.y*u, _org.z+_fwd.z*u, rand(-.4,.4),rand(.2,1.2),rand(-.4,.4), rand(.25,.5), .26,.04, 1,.6,.25,.9, 0, 1); }
+  if(R.type === 'enemy' && d < 75){
+    const e = R.enemy; damageEnemy(e, e.elder ? 34 : 38, false, R.point); e.igniteT = 3.6; e.stun = Math.max(e.stun, .7);
+    plantFlare(e.x, e.y + .1, e.z);
+    for(let i=0;i<18;i++) fxAdd.spawn(R.point.x,R.point.y,R.point.z, rand(-3,3),rand(.5,4),rand(-3,3), rand(.4,.9), .3,.05, 1,rand(.4,.7),.15,.95, 6, .6);
+  } else if(R.type === 'terrain' && d < 90){
+    plantFlare(R.point.x, R.point.y + .1, R.point.z);
+  } else { plantFlare(_org.x + _fwd.x*40, Math.max(hAt(_org.x+_fwd.x*40,_org.z+_fwd.z*40), 0) + .1, _org.z + _fwd.z*40); }
+}
+function swingAxe(){
+  P.cool = .62; P.axe = 1; P.kick = .5; P.yaw += (Math.random()-.5)*.01;
+  camera.getWorldDirection(_fwd); camera.getWorldPosition(_org);
+  let best = null, bd = 1e9;
+  for(const e of enemies){ if(!e.active || e.dead || e.mState) continue;
+    const dx = e.x - _org.x, dy = (e.y + 1.1) - _org.y, dz = e.z - _org.z, d = Math.hypot(dx,dy,dz);
+    if(d < 3.1 && d < bd && (dx*_fwd.x + dy*_fwd.y + dz*_fwd.z)/d > .5){ bd = d; best = e; } }
+  playAxe(!!best);
+  if(best){
+    const e = best, stag = e.stun > 0 || e.flinch > 0 || e.burn > .3, dmg = (stag ? 170 : 60) * (e.elder ? .6 : 1);
+    _mz.set(e.x, e.y + 1.2, e.z);
+    damageEnemy(e, dmg, false, _mz); e.stun = Math.max(e.stun, .85);
+    e.x += _fwd.x*.7; e.z += _fwd.z*.7; G.shake = Math.max(G.shake||0, .35);
+    if(stag && e.hp <= 0) say('CLEAN KILL', 'Silent.', 'good', 1400);
+  }
 }
 function ballistics(org, dir){
   const V = 480, g = 9.8, dtS = .02, wv = flurry.u.uWind.value;
@@ -2666,6 +2774,28 @@ function chooseBatDest(e, evade){
   }
 }
 function smokeBurst(x,y,z,n){ for(let i=0;i<n;i++) fxNorm.spawn(x+rand(-.3,.3),y+rand(-.4,.6),z+rand(-.3,.3), rand(-1.6,1.6),rand(.2,2),rand(-1.6,1.6), rand(.6,1), .5,1.3, .05,.05,.08,.65, 0, 1.4); }
+/* subtle horror choir: breathy formant-filtered voices in a dissonant cluster, vowel morphing ah -> oh */
+function playChoir(dur, vol, notes, rise){
+  if(!A.ok) return; const c = A.ctx, t = c.currentTime, out = sfxOut(0, vol, .95);
+  const env = c.createGain(); env.gain.setValueAtTime(.0001,t); env.gain.linearRampToValueAtTime(1, t + dur*.6); env.gain.linearRampToValueAtTime(.0001, t + dur); env.connect(out);
+  const sum = c.createGain(); sum.gain.value = .5;
+  const f1 = c.createBiquadFilter(), f2 = c.createBiquadFilter(), f3 = c.createBiquadFilter(), g3 = c.createGain(); g3.gain.value = .25;
+  f1.type = f2.type = f3.type = 'bandpass'; f1.Q.value = 5; f2.Q.value = 6; f3.Q.value = 8;
+  f1.frequency.setValueAtTime(700,t); f1.frequency.linearRampToValueAtTime(400, t + dur);
+  f2.frequency.setValueAtTime(1100,t); f2.frequency.linearRampToValueAtTime(800, t + dur);
+  f3.frequency.value = 2600;
+  sum.connect(f1); sum.connect(f2); sum.connect(f3); f1.connect(env); f2.connect(env); f3.connect(g3); g3.connect(env);
+  const lfo = c.createOscillator(); lfo.frequency.value = 5.1; lfo.start(t); lfo.stop(t + dur + .1);
+  notes.forEach((n,i)=>{
+    const vg = c.createGain(); vg.gain.value = n*.007; lfo.connect(vg);
+    [-1,1].forEach(d=>{
+      const o = c.createOscillator(); o.type = 'sawtooth'; o.frequency.setValueAtTime(n*(1 + d*.004 + (Math.random()-.5)*.002), t);
+      if(rise) o.frequency.linearRampToValueAtTime(n*(1.0 + rise), t + dur);
+      vg.connect(o.frequency); o.connect(sum); o.start(t + i*.08); o.stop(t + dur + .1);
+    });
+  });
+  nburst(t, dur, .05, out, 'bandpass', 2600, 3600, 1.4);
+}
 function playBatMorph(x,z,elder,quiet){
   if(!A.ok) return; const c = A.ctx, s = spat(x,z,110); if(s.vol < .03) return;
   const t = c.currentTime, out = sfxOut(s.pan, (quiet ? .35 : .6)*s.vol, .6);
@@ -2789,7 +2919,7 @@ function spawnEnemy(kind, x, z){
   const e = pool.find(q=>!q.active); if(!e) return null;
   e.active = true; e.dead = false; e.ashed = false; e.deadT = 0; e.x = x; e.z = z; e.y = hAt(x,z);
   e.maxhp = e.elder ? 200 : 78; e.hp = e.maxhp; e.speed = e.elder ? 6.5 : 8.6;
-  e.attackCd = 1; e.flinch = 0; e.stun = 0; e.atkAnim = 0; e.blinkCd = rand(4,8); e.shriekCd = rand(3,8); e.burn = 0; e.hitFlashT = 0;
+  e.attackCd = 1; e.flinch = 0; e.stun = 0; e.atkAnim = 0; e.blinkCd = rand(4,8); e.shriekCd = rand(3,8); e.burn = 0; e.hitFlashT = 0; e.igniteT = 0;
   e.root.visible = true; e.root.position.set(x,e.y,z); e.root.rotation.set(0,0,0); e.body.rotation.set(0,0,0); e.body.position.set(0,1.06,0); e.legL.position.y = e.legR.position.y = 1.06;
   { const sc = e.elder ? 1.26 : 1; e.root.scale.set(sc, sc*VH, sc); }
   e.yaw = Math.atan2(P.x - x, P.z - z); e.spawnT = 0;
@@ -2881,10 +3011,11 @@ function updateEnemy(e, dt){
   let dps = 0;
   if(inZone) dps += inZone.dps;
   if(G.dawn > .3) dps += (G.dawn - .3) * 170;
+  if((e.igniteT||0) > 0){ e.igniteT -= dt; dps += 46; }
   if(P.torch && P.battery > 0){
     camera.getWorldDirection(_fwd);
     const tx = e.x - camera.position.x, ty = e.y + 1.2 - camera.position.y, tz = e.z - camera.position.z, td = Math.hypot(tx,ty,tz);
-    if(td < 22 && (tx*_fwd.x + ty*_fwd.y + tz*_fwd.z)/td > .955){ dps += 30; e.stun = Math.max(e.stun, .25); if(Math.random() < dt*2.4) playHiss(e.x,e.z); }
+    if(td < 22 && (tx*_fwd.x + ty*_fwd.y + tz*_fwd.z)/td > .955){ dps += (P.wep === 3 ? 58 : 30); e.stun = Math.max(e.stun, .25); if(Math.random() < dt*2.4) playHiss(e.x,e.z); }
   }
   e.burn = lerp(e.burn, dps > 0 ? 1 : 0, 1 - Math.exp(-dt*8));
   if(dps > 0){
@@ -3219,13 +3350,17 @@ function drawCompass(){
 const elH = {hp:$('fHp'), wm:$('fWm'), uv:$('fUv'), n:$('aN'), s:$('aS'), am:$('ammo'), pips:$('aP'), aZ:$('aZ'), aR:$('aR'), obj:$('obj'), prompt:$('prompt'), pT:$('pT'), progF:$('progF'), dmg:$('oDmg'), frost:$('oFrost'), flash:$('oFlash'), xh:$('xh'), use:$('bUse'), scope:$('scope'), scR:$('scRng')};
 function updateHUD(dt){
   elH.hp.style.width = P.hp + '%'; elH.wm.style.width = P.warmth + '%'; elH.uv.style.width = P.battery + '%';
-  { const nh = (P.reload > 0 ? '--' : P.mag) + '<span> / ' + P.reserve + '</span>'; if(elH._nh !== nh){ elH._nh = nh; elH.n.innerHTML = nh; }
+  const W_ = P.wep || 0;
+  { const nh = W_ === 0 ? (P.reload > 0 ? '--' : P.mag) + '<span> / ' + P.reserve + '</span>' : W_ === 1 ? P.flares + '<span> / FLARES</span>' : W_ === 2 ? '&infin;<span> / NO NOISE</span>' : Math.round(P.battery) + '<span> % CELL</span>'; if(elH._nh !== nh){ elH._nh = nh; elH.n.innerHTML = nh; }
     const sh = 'FLARES ' + P.flares + (P.torch ? '  ·  UV ON' : ''); if(elH._sh !== sh){ elH._sh = sh; elH.s.textContent = sh; } }
-  { const key = P.mag + '/' + (P.reload > 0 ? 1 : 0);
-    if(elH.pipsKey !== key){ elH.pipsKey = key; let h = ''; for(let i=0;i<MAG;i++) h += '<i' + (i < P.mag && !(P.reload > 0) ? '' : ' class="x"') + '></i>'; elH.pips.innerHTML = h; }
-    elH.am.classList.toggle('rel', P.reload > 0); elH.am.classList.toggle('low', P.reload <= 0 && P.mag <= 1);
-    elH.aR.style.width = (P.reload > 0 ? clamp(1 - P.reload/RELOAD_T, 0, 1)*100 : 0) + '%';
-    const zl = P.aim > .5 ? ZLABEL[P.zoom] : 'HIP'; if(elH.aZ.textContent !== zl) elH.aZ.textContent = zl; }
+  { const cnt = W_ === 0 ? P.mag : W_ === 1 ? Math.min(P.flares, 6) : W_ === 3 ? Math.ceil(P.battery/20) : 0, tot = W_ === 0 ? MAG : W_ === 1 ? 6 : W_ === 3 ? 5 : 0;
+    const key = W_ + ':' + cnt + '/' + (W_ === 0 && P.reload > 0 ? 1 : 0);
+    if(elH.pipsKey !== key){ elH.pipsKey = key; let h = ''; for(let i=0;i<tot;i++) h += '<i' + (i < cnt && !(W_ === 0 && P.reload > 0) ? '' : ' class="x"') + '></i>'; elH.pips.innerHTML = h; }
+    elH.am.classList.toggle('rel', W_ === 0 && P.reload > 0);
+    elH.am.classList.toggle('low', W_ === 0 ? (P.reload <= 0 && P.mag <= 1) : W_ === 1 ? P.flares <= 1 : W_ === 3 ? P.battery < 20 : false);
+    const bar = W_ === 0 ? (P.reload > 0 ? clamp(1 - P.reload/RELOAD_T, 0, 1) : 0) : W_ === 3 ? P.battery/100 : clamp(1 - P.cool/(W_ === 1 ? 1.25 : .62), 0, 1);
+    elH.aR.style.width = (bar*100).toFixed(0) + '%';
+    const zl = W_ === 0 ? (P.aim > .5 ? ZLABEL[P.zoom] : 'HIP') : WEP_TAG[W_]; if(elH.aZ.textContent !== zl) elH.aZ.textContent = zl; }
   elH.dmg.style.opacity = clamp(G.dmgFlash + (P.hp < 30 ? (30-P.hp)/60 : 0), 0, 1);
   elH.frost.style.opacity = clamp((38 - P.warmth)/38, 0, .9);
   elH.flash.style.opacity = G.flash*.7;
@@ -3342,7 +3477,7 @@ function update(dt){
   hudT -= dt; if(hudT <= 0){ hudT = .05; updateHUD(dt); }
 
   // pressed flags consumed
-  IN.pressed.reload = IN.pressed.flare = IN.pressed.torch = IN.pressed.jump = IN.pressed.crouch = false;
+  IN.pressed.reload = IN.pressed.flare = IN.pressed.torch = IN.pressed.jump = IN.pressed.crouch = IN.pressed.swap = false; IN.pressed.wep = 0;
 }
 
 /* =========================================================
@@ -3389,6 +3524,11 @@ function poseCamera(dt){
     vmBolt.rotation.z = lift * .95; vmBolt.position.z = -.02 + pull*.09;
     rz += lift*.05; px -= pull*.005;
   } else { vmBolt.rotation.z = 0; vmBolt.position.z = -.02; }
+  { const sw = P.swapT || 0; py -= sw*sw*.22; rx += sw*.5; }
+  { const ax = P.axe || 0, sw1 = Math.sin((1-ax)*Math.PI), kick = P.kick || 0;
+    vmAlt.rotation.set(rx*.7 - (P.wep === 2 ? sw1*1.15*(ax>0?1:0) : 0) + kick*(P.wep===1 ? .18 : 0), ry, rz*.7 + (P.wep === 2 ? sw1*.35 : 0));
+    vmAlt.position.set(P.wep === 2 ? -sw1*.06 : 0, P.wep === 2 ? -sw1*.05 : 0, P.wep === 1 ? kick*.05 : 0);
+    if(uvLens2) uvLens2.material.color.setHex(P.torch && P.wep === 3 ? 0xd9c2ff : 0x2a1a4a); }
   vm.position.set(px - (1-a)*.02, py - (1-a)*.012, pz); vmGun.rotation.set(rx,ry,rz); vmGun.scale.setScalar(lerp(portrait ? .55 : .5, .47, a));
   vm.visible = ((G.state === 'play' || G.state === 'paused') && P.aim < .55) || (G.state === 'intro' && INTRO.gun > .01);
 }
@@ -3819,7 +3959,8 @@ function introUpdate(dt){
       itRim(e, 1.9*smooth(IT.B, IT.B + 1.6, t));
       once('act', IT.strobe, ()=>{ e.active = true; });     // lamps near an active vampire strobe on their own
     }
-    once('bats', IT.bat, ()=>{ playBatMorph(0, 0, true, false); });
+    once('bats', IT.bat, ()=>{ playBatMorph(0, 0, true, false); G.pulse = Math.max(G.pulse||0, .5); });
+    once('choir1', IT.bat - .5, ()=>playChoir(5.0, .2, [146.8,155.6,220,329.6]));
     once('swell', IT.turn0 - .2, ()=>{ if(A.ok){ const c = A.ctx, tt = c.currentTime, g = c.createGain(); g.gain.setValueAtTime(.0001,tt); g.gain.exponentialRampToValueAtTime(.09, tt+3.9); g.gain.setValueAtTime(.0001, tt+3.95); const lp = c.createBiquadFilter(); lp.type='lowpass'; lp.frequency.setValueAtTime(200,tt); lp.frequency.exponentialRampToValueAtTime(1400,tt+3.9); g.connect(lp); lp.connect(A.master);
       [55,55.7,82.4,110.5].forEach(f=>{ const os = c.createOscillator(); os.type='sawtooth'; os.frequency.setValueAtTime(f,tt); os.frequency.exponentialRampToValueAtTime(f*1.12,tt+3.9); os.connect(g); os.start(tt); os.stop(tt+4); }); } });
     once('hb1', 15.0, ()=>playBeat(.5)); once('hb2', 15.8, ()=>playBeat(.6));
@@ -3844,6 +3985,7 @@ function introUpdate(dt){
       itRim(e, 2.1 + lu*.6); if(t > IT.eyes){ REV.flareK = .35*(1 - smooth(IT.jaw, IT.lunge - .2, t)); REV.flareDec = 0; REV.fp.set(ex, hAt(ex,ez)+1.95, ez); }
       const j = t < IT.jaw ? .04 : lerp(.04, 1, smooth(IT.jaw, IT.jaw + .5, t)); itJaw(e, j);
       const dz = smooth(IT.jaw + .1, IT.lunge + .7, t); e.root.scale.set(1 - dz*.55, VH*(1 - dz*.25), 1 - dz*.55); e.root.visible = dz < .98; e.shadow && (e.shadow.visible = dz < .6);
+      once('choir2', IT.jaw - .5, ()=>playChoir(2.2, .3, [196,207.7,293.7,311.1,392], .05));
       if(t > IT.jaw) itBatSwarm(e, t, cx, cy, cz);
     }
     once('lunge', IT.lunge, ()=>{ playSting(true); if(A.ok){ const c = A.ctx, tt = c.currentTime, o = sfxOut(0,.5,.5); const os = c.createOscillator(); os.type='sawtooth'; os.frequency.setValueAtTime(420,tt); os.frequency.exponentialRampToValueAtTime(1900,tt+.35); const bp = c.createBiquadFilter(); bp.type='bandpass'; bp.frequency.value = 1500; bp.Q.value = 2.5; const g = envG(o, tt, .03, .4, .55); os.connect(bp); bp.connect(g); os.start(tt); os.stop(tt+.5); } });
@@ -3951,7 +4093,7 @@ function resetGame(){
   G.time = 0; G.dawn = 0; G.dawnActive = false; G.dawnT = 0; G.lit = 0; G.gust = 0; G.gustTarget = 0; G.gustT = 55; G.spawnT = 38; G.hunt = 0;
   G.kills = 0; G.heads = 0; G.shots = 0; G.hitsLanded = 0; G.shake = 0; G.flash = 0; G.dmgFlash = 0; G.beatT = 0;
   Object.assign(P, {x:0,y:0,z:26,vy:0,yaw:0,pitch:0,vx:0,vz:0,hp:100,warmth:100,battery:100,mag:MAG,reserve:25,crouch:0,crouchT:false,breath:100,winded:false,holding:false,steady:0,stillT:0,bolt:0,flares:3,cool:0,reload:0,onGround:true,aim:0,recoil:0,torch:false,sprint:false,flinchT:0,kick:0,bob:0,stepD:0,_coldMsg:false,_edge:0});
-  P.y = hAt(P.x,P.z) + 1.7;
+  P.y = hAt(P.x,P.z) + 1.7; P.wep = 0; P.axe = 0; P.swapT = 0; setWep(0, true);
   for(const e of enemies){ e.active = false; e.dead = false; e.root.visible = false; }
   for(const f of flares){ scene.remove(f.mesh); scene.remove(f.glow); }
   flares.length = 0; flareLights.forEach(l=>l.intensity = 0);
