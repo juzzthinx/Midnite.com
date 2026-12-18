@@ -2142,18 +2142,27 @@ function updateDread(dt){
   A.howlT = (A.howlT === undefined ? rand(14,26) : A.howlT) - dt;
   if(A.howlT <= 0){ A.howlT = rand(24,48); const a = Math.random()*TAU; playHowl(P.x + Math.cos(a)*150, P.z + Math.sin(a)*150, Math.random() < .35, true); }
 }
+const _wsCache = {};
+function shaperNode(k){ const c = A.ctx, w = c.createWaveShaper(); if(!_wsCache[k]){ const n = 512, cv = new Float32Array(n); for(let i=0;i<n;i++){ const x = i/(n-1)*2 - 1; cv[i] = Math.tanh(x*k); } _wsCache[k] = cv; } w.curve = _wsCache[k]; return w; }
+function distIn(out, k){ const g = A.ctx.createGain(); g.gain.value = 1; const w = shaperNode(k); g.connect(w); w.connect(out); return g; }
+/* raw rifle: clipped supersonic crack, gritty bark, chest-punching boom, then the valley throws it back as echoes */
 function playShot(){
-  if(!A.ok) return; const c = A.ctx, t = c.currentTime, out = sfxOut(0, .9, .55);
-  nburst(t, .18, 1.0, out, 'bandpass', 3800, 700, .9);
-  nburst(t, .5, .5, out, 'lowpass', 1400, 120, .6);
-  tone(120,'sine',t,.34,1.0,out,30);
-  nburst(t,.9,.5,out,'lowpass',700,50,.5);
-  tone(2600,'triangle',t,.35,.14,out,1800);   // silver ring
+  if(!A.ok) return; const c = A.ctx, t = c.currentTime, out = sfxOut(0, 1, .6), D = distIn(out, 7);
+  nburst(t, .02, 1.5, D, 'highpass', 1500, 0, .8);                       // crack
+  nburst(t, .07, 1.1, D, 'bandpass', 3200, 1200, .9);                    // snap
+  nburst(t, .15, .95, D, 'bandpass', 1500, 330, .7);                     // gritty bark
+  tone(95,'sine',t,.5,1.15,D,26); tone(58,'sawtooth',t,.32,.45,D,30);    // boom + dirty sub
+  nburst(t, .6, .75, out, 'lowpass', 900, 60, .5);                       // body of the blast
+  tone(2300,'triangle',t+.01,.22,.07,out,1500);                          // barrel ring
+  tone(5200,'sine',t+.05,.9,.018,out,4900);                              // faint ear ring
+  const eo = sfxOut(0, .5, 1);
+  [[.22,.30,780],[.43,.20,560],[.72,.13,420],[1.1,.08,330]].forEach(([d,v,f])=>{ nburst(t+d,.55,v,eo,'lowpass',f,60,.5); nburst(t+d,.3,v*.35,eo,'bandpass',2200,800,.8); });
 }
-function playBolt(){ if(!A.ok) return; const t = A.ctx.currentTime, o = sfxOut(.15,.55,.12);
-  nburst(t,.05,.6,o,'bandpass',2400,1100,3); tone(300,'square',t,.05,.12,o,180);
-  nburst(t+.2,.06,.7,o,'bandpass',1500,700,3); tone(200,'square',t+.2,.06,.14,o,120);
-  nburst(t+.36,.05,.5,o,'bandpass',2800,1400,3); }
+function playBolt(){ if(!A.ok) return; const t = A.ctx.currentTime, o = sfxOut(.15,.65,.15);
+  nburst(t,.05,.7,o,'bandpass',2000,900,3); tone(240,'square',t,.06,.16,o,140); tone(3100,'triangle',t,.04,.1,o,2000);     // lift + unlock
+  nburst(t+.12,.18,.28,o,'bandpass',900,500,1.5);                                                                          // slide back, rasping
+  nburst(t+.3,.15,.3,o,'bandpass',700,1300,1.5);                                                                           // slide home
+  nburst(t+.46,.07,.95,o,'lowpass',1800,300,1.2); tone(150,'square',t+.46,.08,.28,o,90); tone(2600,'triangle',t+.46,.05,.08,o,1800); }   // lock clack
 function playDry(){ if(!A.ok) return; const t = A.ctx.currentTime, o = sfxOut(0,.5,.05); nburst(t,.03,.6,o,'highpass',3000,0,1); }
 function playReload(stage){
   if(!A.ok) return; const t = A.ctx.currentTime, o = sfxOut(.2,.6,.1);
@@ -2190,11 +2199,42 @@ function playBreath(ex, mode){
   if(mode === 'gasp'){ inh(t,.28,1.4); exh(t+.34,.75,1.3); return; }
   inh(t, d*.45, 1); exh(t + d*.5, d*.62, 1);
 }
-function playHit(head){ if(!A.ok) return; const t = A.ctx.currentTime, o = sfxOut(0,.55,.1); tone(head?2300:1500,'sine',t,.12,.8,o,head?1700:1100); }
+function playHit(head){ if(!A.ok) return; const t = A.ctx.currentTime, o = sfxOut(0,.75,.15);
+  nburst(t,.09,.9,o,'lowpass',1100,150,.8); tone(head?170:115,'sine',t,.16,.9,o,50);        // wet thump
+  nburst(t,.05,.5,o,'bandpass',2400,900,1.4);
+  if(head){ tone(2300,'square',t,.03,.22,o,1100); nburst(t+.02,.14,.5,o,'bandpass',500,200,2.5); nburst(t+.03,.05,.4,o,'highpass',3000,0,1); }   // skull crack + splatter
+  else nburst(t+.01,.09,.38,o,'bandpass',700,300,2);
+  tone(head?1900:1400,'sine',t,.1,.14,o,head?1500:1000);                                  // hit marker
+}
 function playFlare(x,z,pop){
   if(!A.ok) return; const t = A.ctx.currentTime, s = spat(x,z,120), o = sfxOut(s.pan, .7*Math.max(.25,s.vol), .35);
   if(pop){ nburst(t,.12,.9,o,'lowpass',1800,300,.7); tone(120,'sine',t,.12,.6,o,60); }
   nburst(t+.05,1.8,.35,o,'bandpass',4200,2600,.7);
+}
+
+/* vampire death: a wet, wrong, drawn-out dying scream, bubbling throat, death rattle, then the body hitting the snow */
+function playVampDeath(x,z,big,burned,head){
+  if(!A.ok) return; const c = A.ctx, t = c.currentTime, s = spat(x,z,120); if(s.vol <= .02) return;
+  const out = sfxOut(s.pan, 1.0*s.vol, .6), D = distIn(out, 5);
+  const dur = burned ? .95 : (big ? 2.1 : 1.5), f0 = burned ? 760 : (big ? 300 : 520);
+  const o = c.createOscillator(); o.type = 'sawtooth';
+  o.frequency.setValueAtTime(f0*1.5,t); o.frequency.exponentialRampToValueAtTime(f0*2.3,t+.18); o.frequency.exponentialRampToValueAtTime(f0*.28,t+dur);
+  const bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 2.5; bp.frequency.setValueAtTime(1800,t); bp.frequency.exponentialRampToValueAtTime(500,t+dur);
+  const tr = c.createGain(); tr.gain.value = .6; const lf = c.createOscillator(); lf.frequency.value = burned ? 22 : 13; const lg = c.createGain(); lg.gain.value = .4; lf.connect(lg); lg.connect(tr.gain);
+  const g = envG(out, t, .02, dur, .6); o.connect(bp); bp.connect(shaperNode(5)); bp.connect(tr); tr.connect(g);
+  o.start(t); o.stop(t+dur+.1); lf.start(t); lf.stop(t+dur+.1);
+  nburst(t, dur*.8, .3, D, 'bandpass', 2600, 900, 1.4);                                         // shredded breath
+  if(head){ nburst(t,.03,.9,D,'highpass',2500,0,1); tone(1800,'square',t,.03,.3,out,900); }     // skull crack
+  if(burned){
+    nburst(t, 1.4, .35, out, 'bandpass', 900, 300, .6);
+    for(let i=0;i<16;i++) nburst(t + rand(0,1.3), .02, .3, out, 'highpass', 5000, 0, 1);         // sizzle
+    return;
+  }
+  for(let i=0;i<11;i++) nburst(t + .12 + i*rand(.08,.15), .08, .38, out, 'bandpass', rand(300,700), rand(140,340), 3);   // bubbling throat
+  tone(big?55:76,'sawtooth',t+.25,dur*.85,.22,out,big?32:42);                                    // death rattle
+  nburst(t+dur*.5,.55,.22,out,'bandpass',900,2400,1.2);                                          // last gasp
+  const tl = t + 2.55;                                                                           // body hits the snow
+  tone(big?46:62,'sine',tl,.34,1.0,out,28); nburst(tl,.2,.6,out,'lowpass',700,120,.8); nburst(tl,.12,.25,out,'bandpass',2600,1000,1.2);
 }
 function playScreech(x,z,big){
   if(!A.ok) return; const t = A.ctx.currentTime, s = spat(x,z,110); if(s.vol <= 0) return;
@@ -2868,7 +2908,9 @@ function damageEnemy(e, dmg, head, pt){
 function killEnemy(e, head, burned){
   if(e.mState){ endBatForm(e); smokeBurst(e.x, e.y + 1.2, e.z, 14); }
   e.dead = true; e.deadT = 0; G.kills++; if(head) G.heads++;
-  playScreech(e.x,e.z,e.elder);
+  playVampDeath(e.x,e.z,e.elder,burned,head);
+  e.dseed = Math.random(); e.dfxT = 0; e.dEnd = false;
+  { const dd = Math.hypot(e.x-P.x,e.z-P.z); if(dd < 40){ G.shake = Math.max(G.shake||0, .3); G.pulse = Math.max(G.pulse||0, .9); } if(head || e.elder) G.slowT = .5; }
   if(burned){ e.ashed = true; }
   if(!burned){ for(let i=0;i<30;i++) fxNorm.spawn(e.x+rand(-.3,.3),e.y+rand(.4,1.8),e.z+rand(-.3,.3), rand(-3.5,3.5),rand(.8,4.5),rand(-3.5,3.5), rand(.6,1.2), .14,.04, .30,.012,.022,.9, 9, .7); BLOOD.pool(e.x,e.z); for(let i=0;i<4;i++) BLOOD.pool(e.x+rand(-2,2),e.z+rand(-2,2)); }
   if(G.kills === 1) say('ONE DOWN', 'Silver works. Keep them in sight.', 'good', 2800);
@@ -2979,17 +3021,39 @@ function updateEnemy(e, dt){
   if(!e.active) return;
   if(e.dead){
     e.deadT += dt;
-    const t = e.deadT;
+    const t = e.deadT, sd = e.dseed || .5;
     if(e.ashed){
-      e.root.scale.y = Math.max(.02, (e.elder?1.26:1) * VH * (1 - t*1.6));
-      if(t > .7){ e.active = false; e.root.visible = false; }
+      // burning: thrashes upright, skin glows, then crumbles into ash
+      const th = t < 1.0 ? 1 : 0;
+      e.body.rotation.x = Math.sin(t*26)*.09*th - smooth(.7,1.3,t)*.25; e.armL.rotation.x = -2.5 + Math.sin(t*31)*.5*th; e.armR.rotation.x = -2.4 + Math.sin(t*29+1)*.5*th;
+      e.foreL.rotation.x = e.foreR.rotation.x = -.6; e.headG.rotation.x = -.7 + Math.sin(t*22)*.2*th; e.jaw = 1; e.jawM.position.y = -.2; e.cavM.scale.y = .03;
+      e.skinMat.emissive.setRGB(.9*(.6 + Math.random()*.4)*(1 - smooth(1,1.6,t)), .25*(1 - smooth(.8,1.4,t)), .03);
+      e.dfxT -= dt; if(e.dfxT <= 0){ e.dfxT = .03; fxAdd.spawn(e.x+rand(-.3,.3),e.y+rand(.2,2),e.z+rand(-.3,.3), rand(-.5,.5),rand(1.5,3.5),rand(-.5,.5), rand(.4,.8), .4,.05, 1,rand(.35,.6),.1,.95, -.5, .3); }
+      if(t > .9){ e.root.scale.y = Math.max(.02, (e.elder?1.26:1) * VH * (1 - (t-.9)*1.6)); if(!e.dEnd){ e.dEnd = true; for(let i=0;i<22;i++) fxNorm.spawn(e.x+rand(-.4,.4),e.y+rand(.1,1.4),e.z+rand(-.4,.4), rand(-1.2,1.2),rand(.4,2.2),rand(-1.2,1.2), rand(.8,1.6), .35,1.1, .09,.085,.09,.7, -.1, 1.2); } }
+      if(t > 1.5){ e.active = false; e.root.visible = false; e.skinMat.emissive.setRGB(0,0,0); }
     } else {
-      const df = Math.min(1,t*3.2), hy = 1.06 - df*.93; e.body.rotation.x = -df*1.5; e.body.position.y = hy; e.legL.position.y = e.legR.position.y = hy; e.legL.rotation.x = e.legR.rotation.x = -df*1.35; e.shinL.rotation.x = df*.2; e.shinR.rotation.x = df*.45;
-      e.armL.rotation.x = e.armR.rotation.x = 1.2; e.foreL.rotation.x = e.foreR.rotation.x = -.4; e.jaw = lerp(e.jaw, 1, .2); e.jawM.position.y = -.2; e.cavM.scale.y = .03;
+      // buckle, writhe on the ground with a thrown-back head and gaping jaw, one last arch, then still
+      const stag = smooth(0,.55,t), thr = t < 2.4 ? 1 : 0, last = smooth(2.2,2.7,t);
+      const df = .46*stag + .54*last;
+      const hy = 1.06 - df*.93 + Math.sin(t*38)*.012*thr;
+      e.body.rotation.x = -df*1.5 + Math.sin(t*33 + sd*6)*.07*thr*(1-last) - Math.sin(t*5)*.05*thr; e.body.rotation.z = Math.sin(t*17 + sd*9)*.1*thr*(1-last);
+      e.body.position.y = hy; e.legL.position.y = e.legR.position.y = hy;
+      e.legL.rotation.x = -df*1.35 + Math.sin(t*29)*.28*thr; e.legR.rotation.x = -df*1.35 + Math.sin(t*29+2.4)*.28*thr; e.shinL.rotation.x = df*.2 + Math.sin(t*24)*.15*thr; e.shinR.rotation.x = df*.45;
+      e.armL.rotation.x = 1.2 + Math.sin(t*21)*.55*thr; e.armR.rotation.x = 1.2 + Math.sin(t*21+1.9)*.55*thr; e.armL.rotation.z = Math.sin(t*14)*.4*thr; e.armR.rotation.z = -Math.sin(t*15)*.4*thr;
+      e.foreL.rotation.x = e.foreR.rotation.x = -.4 - Math.sin(t*26)*.4*thr;
+      e.headG.rotation.x = lerp(.1, -.75, stag) + Math.sin(t*35)*.14*thr; e.headG.rotation.z = Math.sin(t*19 + sd*5)*.25*thr;
+      e.jaw = lerp(e.jaw, 1, .2); e.jawM.position.y = -.2; e.cavM.scale.y = .03;
+      // blood vomits from the mouth/chest while it writhes, smoke curls off once it is still
+      e.dfxT -= dt;
+      if(e.dfxT <= 0){
+        if(t < 2.4){ e.dfxT = .045; const hx = e.x - Math.sin(e.yaw)*.15, hz = e.z - Math.cos(e.yaw)*.15; fxNorm.spawn(hx+rand(-.1,.1), e.y + hy + .9, hz+rand(-.1,.1), rand(-1.4,1.4),rand(1.2,3.4),rand(-1.4,1.4), rand(.5,.9), .1,.03, .28,.01,.02,.95, 8, .5); if(Math.random()<.2) BLOOD.pool(e.x+rand(-1,1), e.z+rand(-1,1)); }
+        else if(t < 6.5){ e.dfxT = .12; fxNorm.spawn(e.x+rand(-.4,.4), e.y+.3, e.z+rand(-.4,.4), rand(-.2,.2),rand(.5,1.1),rand(-.2,.2), rand(1.4,2.4), .25,.9, .12,.11,.13,.35, -.1, .8); }
+      }
+      if(!e.dEnd && t > 2.55){ e.dEnd = true; for(let i=0;i<10;i++) fxNorm.spawn(e.x+rand(-.5,.5),e.y+.1,e.z+rand(-.5,.5), rand(-1.5,1.5),rand(.3,1.2),rand(-1.5,1.5), rand(.5,1), .4,1.0, .8,.86,.95,.5, 0, 2); if(Math.hypot(e.x-P.x,e.z-P.z) < 30) G.shake = Math.max(G.shake||0, e.elder ? .3 : .15); }
       if(t > 5){ e.root.position.y -= dt*.35; }
       if(t > 8.5){ e.active = false; e.root.visible = false; }
     }
-    e.eyeMat.color.setRGB(Math.max(0,.9-t*1.4),0,0);
+    e.eyeMat.color.setRGB(t < 2.6 ? Math.max(0,.9 - t*.2 + (Math.random()-.5)*.5*(t<2.4?1:0)) : Math.max(0, .35 - (t-2.6)*.5), 0, 0);
     return;
   }
   e.spawnT += dt; e.stun = Math.max(0, e.stun - dt); e.flinch = Math.max(0, e.flinch - dt); e.atkAnim = Math.max(0, e.atkAnim - dt);
@@ -4064,7 +4128,8 @@ function frame(now){
   requestAnimationFrame(frame);
   const dt = Math.min(.05, (now - last) / 1000); last = now;
   REV.update(dt); VOL.uT.value = (now*.001) % 2000;
-  if(G.state === 'play'){ update(dt*REV.ts); }
+  if(G.slowT > 0){ G.slowT -= dt; }
+  if(G.state === 'play'){ update(dt*REV.ts*(G.slowT > 0 ? .3 + .7*(1 - G.slowT/.5) : 1)); }
   else if(G.state !== 'title'){ /* paused / ended: world still animates lightly */ skyU.uTime.value += 0; }
   poseCamera(dt);
   updateBatBends();
