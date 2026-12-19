@@ -1458,7 +1458,7 @@ const damaskTex = canvasTex(128,128,(g,w,h)=>{
   g.fillStyle = '#0b0b10'; g.fillRect(0,0,w,h);
   for(let gy=0; gy<2; gy++) for(let gx=0; gx<2; gx++){
     const cx = gx*64+((gy&1)?32:0)+16, cy = gy*64+32;
-    g.strokeStyle = 'rgba(60,64,82,.12)'; g.lineWidth = 1.4; g.fillStyle = 'rgba(22,24,34,.3)';
+    g.strokeStyle = 'rgba(60,64,82,.07)'; g.lineWidth = 1.4; g.fillStyle = 'rgba(22,24,34,.3)';
     g.beginPath(); g.moveTo(cx,cy-24); g.bezierCurveTo(cx+18,cy-8,cx+16,cy+10,cx,cy+24); g.bezierCurveTo(cx-16,cy+10,cx-18,cy-8,cx,cy-24); g.fill(); g.stroke();
     g.beginPath(); g.arc(cx,cy,5,0,TAU); g.stroke();
     g.beginPath(); g.moveTo(cx-14,cy+26); g.quadraticCurveTo(cx,cy+14,cx+14,cy+26); g.stroke();
@@ -1466,7 +1466,7 @@ const damaskTex = canvasTex(128,128,(g,w,h)=>{
   for(let i=0;i<500;i++){ g.fillStyle = 'rgba(90,94,115,'+Math.random()*.12+')'; g.fillRect(Math.random()*w,Math.random()*h,1,1); }
 });
 damaskTex.wrapS = damaskTex.wrapT = THREE.RepeatWrapping; damaskTex.repeat.set(2.6,4);
-const coatMat = new THREE.MeshPhongMaterial({color:0xcfcfd6, map:damaskTex, side:THREE.DoubleSide, shininess:48, specular:0x555b78});
+const coatMat = new THREE.MeshPhongMaterial({color:0xa9abb8, map:damaskTex, side:THREE.DoubleSide, shininess:70, specular:0x474d68});
 const hbMat = new THREE.MeshBasicMaterial({visible:false});
 const gSkull = GS(.16,10,8), gJaw = GB(.12,.06,.15), gEar = GK(.05,.24,4), gNose = GK(.035,.13,4), gFang = GK(.016,.075,4), gBrow = GB(.2,.03,.05);
 const gHBody = new THREE.SphereGeometry(.62,8,6), gHHead = new THREE.SphereGeometry(.3,8,6);
@@ -1476,11 +1476,12 @@ const gEye = GS(.03,6,5);
 function sculptHead(elder){
   const g = new THREE.SphereGeometry(1, 110, 82), P = g.attributes.position, n = P.count, col = new Float32Array(n*3);
   const rx = .135, ry = .19, rz = .165, G2 = (x,sg)=>Math.exp(-(x*x)/(2*sg*sg));
-  const skin = new THREE.Color(elder ? 0xf0ece6 : 0xe6e9ea), sock = new THREE.Color(0x2b2027), lipC = new THREE.Color(elder ? 0x6f4a4e : 0x5e4a4e), vein = new THREE.Color(0x3a4688), mouthC = new THREE.Color(0x1a0709), vein2 = new THREE.Color(0x6b5a7c), bruiseC = new THREE.Color(0x4a3a52), flushC = new THREE.Color(0x8a5c5c), bloodDry = new THREE.Color(0x3a0709), bloodWet = new THREE.Color(0x8a0f16), c = new THREE.Color();
+  const skin = new THREE.Color(elder ? 0xfaf7f2 : 0xf6f8f9), sock = new THREE.Color(0x2b2027), lipC = new THREE.Color(elder ? 0x6f4a4e : 0x5e4a4e), vein = new THREE.Color(0x3a4688), mouthC = new THREE.Color(0x1a0709), vein2 = new THREE.Color(0x6b5a7c), bruiseC = new THREE.Color(0x4a3a52), flushC = new THREE.Color(0x8a5c5c), bloodDry = new THREE.Color(0x3a0709), bloodWet = new THREE.Color(0x8a0f16), c = new THREE.Color();
   for(let i=0;i<n;i++){
     const ux = P.getX(i), uy = P.getY(i), uz = P.getZ(i);
     let x = ux*rx, y = uy*ry, z = uz*rz;
-    if(y < -.05){ const t = clamp((-.05-y)/.14,0,1); x *= 1 - .3*t; z *= 1 - .1*t; y *= 1 + .14*t; }   // longer, sharper chin
+    if(y < -.05){ const t = clamp((-.05-y)/.14,0,1); x *= 1 - .36*Math.pow(t,1.12); z *= 1 - .08*t; y *= 1 + .16*t; }   // longer, sharper V chin
+    { const gj = G2(y+.045,.035)*smooth(.05,.11,Math.abs(x)); x *= 1 + .07*gj; }   // squared gonial angle by the ears
     const front = smooth(-.03,.55,uz), ax = Math.abs(x);
     let d = 0, occ = 0, lipK = 0, mouthK = 0, nostK = 0;
     const es = G2(ax-.052,.026)*G2(y-.035,.023); d -= .046*es*front; occ += es*1.0;   // deep-set sockets
@@ -1498,7 +1499,12 @@ function sculptHead(elder){
     const my = y+.109+ax*ax*2.4, slit = G2(my,.0032)*G2(x,.042)*front; d -= .014*slit;   // thin mouth, corners turned down
     mouthK = G2(my,.006)*G2(x,.038)*front;
     d -= .004*G2(x,.006)*G2(y+.088,.012)*front;
-    d += .019*G2(x,.025)*G2(y+.176,.028)*front;
+    d += .026*G2(x,.025)*G2(y+.18,.026)*front;
+    d -= .006*G2(x,.004)*G2(y+.168,.02)*front;   // faint chin cleft
+    { const jr = .125 + (y+.02)*.78, jl = G2(ax-jr,.0105)*smooth(-.21,-.15,y)*(1-smooth(-.01,.03,y))*smooth(-.1,.25,uz);
+      d += .017*jl; occ += jl*.1;                                                         // crisp mandible edge
+      const ju = G2(ax-jr+.03,.012)*smooth(-.2,-.14,y)*(1-smooth(-.02,.02,y))*front; d -= .007*ju; occ += ju*.28;   // shadow groove under the cheek
+      d += .009*G2(ax-.108,.02)*G2(y+.05,.026)*front; }                                    // masseter
     d += .007*G2(x,.06)*G2(y-.11,.05)*front;
     lipK = (G2(y+.1,.0065)+G2(y+.122,.0085))*G2(x,.03)*front;
     const mask = front*(G2(ax-.102,.05)*G2(y-.05,.09)*.8 + G2(x,.07)*G2(y-.15,.04));
@@ -1507,12 +1513,12 @@ function sculptHead(elder){
     const vmask = mask + front*G2(ax-.05,.05)*G2(y+.0,.03)*.5;
     const vk = smooth(.85,.97,vr)*vmask, vk2 = smooth(.9,.985,vr2)*(.25 + vmask*.9)*front;
     const pore = vnoise(x*320, y*320 + z*260), mott = vnoise(x*38+5, y*38+z*30);
-    const lum = .93 + (mott-.5)*.14 + (pore-.5)*.07;
-    c.copy(skin).multiplyScalar(lum*(1 - clamp(occ,0,1)*.4));
-    c.lerp(bruiseC, clamp(G2(ax-.05,.034)*G2(y+.004,.02)*front*1.1,0,1)*.55);          // bruised eye bags
-    c.lerp(flushC, smooth(.62,.8,mott)*.18*front);                                      // blotchy dead flush
+    const lum = .97 + (mott-.5)*.09 + (pore-.5)*.05;
+    c.copy(skin).multiplyScalar(lum*(1 - clamp(occ,0,1)*.34));
+    c.lerp(bruiseC, clamp(G2(ax-.05,.034)*G2(y+.004,.02)*front*1.1,0,1)*.4);          // bruised eye bags
+    c.lerp(flushC, smooth(.62,.8,mott)*.07*front);                                      // blotchy dead flush
     c.lerp(sock, clamp(occ,0,.9)*.85);
-    c.lerp(lipC, clamp(lipK,0,1)*.8); c.lerp(vein, vk*.92); c.lerp(vein2, vk2*.5); c.lerp(mouthC, clamp(mouthK*1.8,0,1)); c.lerp(sock, clamp(nostK*2,0,1));
+    c.lerp(lipC, clamp(lipK,0,1)*.8); c.lerp(vein, vk*.8); c.lerp(vein2, vk2*.4); c.lerp(mouthC, clamp(mouthK*1.8,0,1)); c.lerp(sock, clamp(nostK*2,0,1));
     // blood: dribble from the mouth and chin, a spatter over one cheek, a smear along the jaw, crusted around the fangs
     const colN = vnoise(x*130+9, 3.7), dripL = .022 + .1*colN*colN*(1.6*(x>0?1:.55));
     const drip = smooth(.4,.62,colN)*smooth(-.1,-.116,y)*(1 - smooth(-.116-dripL,-.14-dripL,y))*G2(x,.05)*front;
@@ -1534,8 +1540,8 @@ const SCULPT = { thrall: null, elder: null };
 
 function buildVampireGeos(elder){
   // gothic aristocrat: ashen skin, black curls, brocade frock coat, cravat, red eyes, fangs
-  const skin = elder ? 0xeae6e0 : 0xe2e5e7, skin2 = elder ? 0xc9c3bd : 0xb6bdc1, coatC = 0x0b0b10, coat2 = 0x1b1b26, shirt = elder ? 0xe9e5dd : 0xd9d5cd;
-  const cloth = 0x131318, claw = 0x2a2024, tooth = 0xf4f0e6, hair = 0x050507, sock = 0x1d1214, lip = 0x6c4e4e;
+  const skin = elder ? 0xf4f1ec : 0xeff2f4, skin2 = elder ? 0xdcd7d1 : 0xd0d6da, coatC = 0x07070b, coat2 = 0x14141c, shirt = elder ? 0xf6f3ec : 0xf1eee8;
+  const cloth = 0x0a0a0f, claw = 0x2a2024, tooth = 0xf4f0e6, hair = 0x050507, sock = 0x1d1214, lip = 0x6c4e4e;
   const rnd = (()=>{ let sd = elder ? 7 : 3; return ()=>{ sd = (sd*9301+49297)%233280; return sd/233280; }; })();
   const V3 = THREE.Vector3;
   // limb between two points (top radius r2 at b), quaternion-aimed
@@ -1579,7 +1585,7 @@ function buildVampireGeos(elder){
     {g:GB(.07,.12,.02), p:[0,1.65,.102], r:[.12,0,0], c:skin2},                                                 // open collar: chest skin
     {g:GB(.065,.4,.016), p:[.085,1.5,.122], r:[0,0,-.12], c:coat2}, {g:GB(.065,.4,.016), p:[-.085,1.5,.122], r:[0,0,.12], c:coat2},   // lapels
     SPH([.085,1.58,.136],.0095,null,0x8d93a3), SPH([-.085,1.58,.136],.0095,null,0x8d93a3), SPH([.092,1.47,.137],.0095,null,0x8d93a3), SPH([-.092,1.47,.137],.0095,null,0x8d93a3), SPH([.099,1.36,.136],.0095,null,0x8d93a3), SPH([-.099,1.36,.136],.0095,null,0x8d93a3),   // coat buttons
-    {g:GB(.02,.38,.012), p:[.128,1.49,.126], r:[0,0,-.12], c:0x2b2b3a}, {g:GB(.02,.38,.012), p:[-.128,1.49,.126], r:[0,0,.12], c:0x2b2b3a},   // satin lapel edging
+    {g:GB(.02,.38,.012), p:[.128,1.49,.126], r:[0,0,-.12], c:0x3d3d52}, {g:GB(.02,.38,.012), p:[-.128,1.49,.126], r:[0,0,.12], c:0x3d3d52},   // satin lapel edging
     SPH([0,1.68,-.11],.15,[1.35,.85,.9],coatC),                                  // trapezius / hunched upper back
     SPH([.235,1.675,-.01],.062,[1.05,.7,1],coatC), SPH([-.235,1.675,-.01],.062,[1.05,.7,1],coatC),   // deltoid caps
     {g:LOFT([[1.7,.066,.066,0,-.04],[1.8,.058,.06,0,-.01],[1.9,.052,.055,0,.04],[1.985,.05,.054,0,.088]], 16, (y,x,z)=>{ const c = new THREE.Color(skin2); const run = smooth(.4,.7,vnoise(x*110+3,5.2))*(1-smooth(1.7,1.9,y))*smooth(.012,.04,x+.02);
@@ -1589,14 +1595,17 @@ function buildVampireGeos(elder){
     LB([.034,1.74,-.02],[.03,1.95,.08],.016,.012,skin,5), LB([-.034,1.74,-.02],[-.03,1.95,.08],.016,.012,skin,5),   // sternocleidomastoids
     SPH([0,1.86,.092],.014,[1,1.2,1],skin,),                                       // adam's apple
     {g:GC(.094,.104,.06,10), p:[0,1.8,-.015], r:[.3,0,0], c:shirt},               // collar
-    {g:GS(.056,7,5), p:[0,1.73,.095], s:[1.4,1,.7], c:0x15151c},                  // cravat knot
+    {g:GS(.056,7,5), p:[0,1.73,.095], s:[1.4,1,.7], c:0x0a0a10},                  // cravat knot
     // --- dapper tailoring: oxblood silk waistcoat, gold buttons + watch chain, pocket square, boutonniere, satin trouser stripe
-    {g:GB(.15,.2,.008), p:[0,1.31,.134], r:[-.03,0,0], c:0x3a1019},
-    {g:GB(.15,.012,.01), p:[0,1.215,.136], c:0x1b0a0f},
+    {g:GB(.15,.2,.008), p:[0,1.31,.134], r:[-.03,0,0], c:0x101018},
+    {g:GB(.15,.012,.01), p:[0,1.215,.136], c:0x1c1c26},
     SPH([0,1.38,.141],.0075,null,0xc9a24a), SPH([0,1.33,.141],.0075,null,0xc9a24a), SPH([0,1.28,.141],.0075,null,0xc9a24a), SPH([0,1.23,.141],.0075,null,0xc9a24a),
     {g:GB(.085,.006,.006), p:[.05,1.275,.144], r:[0,0,-.22], c:0xc9a24a}, SPH([.092,1.292,.144],.011,[1,1,.5],0xd8b255), SPH([.012,1.262,.144],.007,null,0xc9a24a),   // watch chain, fob
     {g:GB(.04,.032,.01), p:[-.135,1.51,.106], r:[0,0,.35], c:0xefece4}, {g:GB(.03,.022,.011), p:[-.133,1.52,.108], r:[0,0,-.4], c:0xd8d4ca},   // pocket square
-    {g:GB(.15,.012,.01), p:[0,1.395,.138], r:[0,0,0], c:0x1b0a0f}
+    {g:GB(.15,.012,.01), p:[0,1.395,.138], r:[0,0,0], c:0x1c1c26},
+    {g:GB(.058,.014,.012), p:[.1,1.17,.14], r:[0,0,.06], c:coat2}, {g:GB(.058,.014,.012), p:[-.1,1.17,.14], r:[0,0,-.06], c:coat2},   // hip pocket flaps
+    {g:GB(.04,.008,.012), p:[-.125,1.545,.112], r:[0,0,.1], c:coat2},   // breast welt
+    {g:GB(.04,.2,.014), p:[.118,1.62,.13], r:[0,0,-.55], c:coat2}, {g:GB(.04,.2,.014), p:[-.118,1.62,.13], r:[0,0,.55], c:coat2}
   ].concat(elder ? [{g:GS(.016,5,4), p:[0,1.69,.12], c:0xb4bac4}, {g:GS(.02,5,4), p:[.07,1.5,.13], c:0x9a1c28}] : [{g:GS(.016,6,4), p:[.07,1.55,.128], s:[1,1,.6], c:0x7c1420}]));
   const headParts = [
     {g:SCULPT[elder?'elder':'thrall'] || (SCULPT[elder?'elder':'thrall'] = sculptHead(elder)), p:[0,0,0], vc:true, c:0xffffff},
@@ -4185,7 +4194,7 @@ function itSilhouette(e, on){
   if(on){ e.skinMat.color.setRGB(.035,.04,.055); e.skinMat.specular.setRGB(.01,.012,.02); e.skinMat.shininess = 6; e.skinMat.emissive.setRGB(0,0,0);
     coatMat.color.setRGB(.04,.042,.056); coatMat.specular.setRGB(.01,.012,.02); e.cavM.material.color.setRGB(0,0,0); }
   else { e.skinMat.color.setRGB(1,1,1); e.skinMat.specular.setHex(0x334455); e.skinMat.shininess = 14; e.skinMat.emissive.setRGB(0,0,0);
-    coatMat.color.setHex(0xcfcfd6); coatMat.specular.setHex(0x555b78); e.cavM.material.color.setRGB(1,1,1); }
+    coatMat.color.setHex(0xa9abb8); coatMat.specular.setHex(0x474d68); e.cavM.material.color.setRGB(1,1,1); }
 }
 
 /* =========================================================
