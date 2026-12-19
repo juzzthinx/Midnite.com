@@ -2166,6 +2166,7 @@ function playLaugh(x,z,elder,k){
 }
 function updateHorrorAudio(dt){
   if(!A.ok || G.state !== 'play') return;
+  A._lgT = Math.max(0, (A._lgT||0) - dt);
   const k = clamp(1 - (G.nearest - 10)/55, 0, 1);
   A.horrorK = lerp(A.horrorK || 0, k, 1 - Math.exp(-dt*.8));
   const hk = A.horrorK;
@@ -3011,7 +3012,7 @@ function damageEnemy(e, dmg, head, pt){
 function killEnemy(e, head, burned){
   if(e.mState){ endBatForm(e); smokeBurst(e.x, e.y + 1.2, e.z, 14); }
   e.dead = true; e.deadT = 0; G.kills++; if(head) G.heads++;
-  playVampDeath(e.x,e.z,e.elder,burned,head);
+  playVampDeath(e.x,e.z,e.elder,burned,head); playScreech(e.x,e.z,e.elder);
   e.dseed = Math.random(); e.dfxT = 0; e.dEnd = false;
   { const dd = Math.hypot(e.x-P.x,e.z-P.z); if(dd < 40){ G.shake = Math.max(G.shake||0, .3); G.pulse = Math.max(G.pulse||0, .9); } if(head || e.elder) G.slowT = .5; }
   if(burned){ e.ashed = true; }
@@ -3073,7 +3074,7 @@ function spawnEnemy(kind, x, z){
   const e = pool.find(q=>!q.active); if(!e) return null;
   e.active = true; e.dead = false; e.ashed = false; e.deadT = 0; e.x = x; e.z = z; e.y = hAt(x,z);
   e.maxhp = e.elder ? 200 : 78; e.hp = e.maxhp; e.speed = e.elder ? 6.5 : 8.6;
-  e.attackCd = 1; e.flinch = 0; e.stun = 0; e.atkAnim = 0; e.blinkCd = rand(4,8); e.shriekCd = rand(3,8); e.burn = 0; e.hitFlashT = 0; e.igniteT = 0;
+  e.attackCd = 1; e.flinch = 0; e.stun = 0; e.atkAnim = 0; e.blinkCd = rand(4,8); e.shriekCd = rand(3,8); e.burn = 0; e.hitFlashT = 0; e.igniteT = 0; e.lghDone = false; e.mistT = 0;
   e.root.visible = true; e.root.position.set(x,e.y,z); e.root.rotation.set(0,0,0); e.body.rotation.set(0,0,0); e.body.position.set(0,1.06,0); e.legL.position.y = e.legR.position.y = 1.06;
   { const sc = e.elder ? 1.26 : 1; e.root.scale.set(sc, sc*VH, sc); }
   e.yaw = Math.atan2(P.x - x, P.z - z); e.spawnT = 0;
@@ -3114,7 +3115,7 @@ function spawnLogic(dt){
 }
 
 function vampRush(e){
-  e.mode = 'rush'; e.modeT = rand(6,9); A.windDuck = 1;
+  e.mode = 'rush'; e.modeT = rand(6,9); A.windDuck = 1; A._lgT = 0; comingLaugh(e, .2);
   if(e.elder){ playHowl(e.x, e.z, true, false); }
   else playScreech(e.x, e.z, false);
   setTimeout(()=>playGrowl(e.x, e.z, e.elder), 250);
@@ -3222,6 +3223,10 @@ function updateEnemy(e, dt){
   e.attackCd = Math.max(0, e.attackCd - dt); e.blinkCd -= dt; e.shriekCd -= dt;
   const dx = P.x - e.x, dz = P.z - e.z, dist = Math.hypot(dx,dz) || .001;
   const ux = dx/dist, uz = dz/dist;
+  if(!e.mState && G.state === 'play'){
+    if(!e.lghDone && e.spawnT > .6){ e.lghDone = true; comingLaugh(e, .14); mistAt(e, e.elder ? 22 : 15, e.elder); }
+    e.mistT = (e.mistT||0) - dt; if(e.mistT <= 0 && dist < 70){ e.mistT = .8; mistAt(e, 1, false); }
+  }
   if(e.mState){ updateBatForm(e, dt); if(dist < G.nearest){ G.nearest = dist; G.nearestE = e; } return; }
   // is the player looking at this one?
   const fx = -Math.sin(P.yaw), fz = -Math.cos(P.yaw);
